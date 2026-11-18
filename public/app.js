@@ -63,7 +63,7 @@ async function api(path,opts){
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2600)}
 function dataTsHtml(ts,stale){return `<span class="data-ts${stale?' stale':''}">数据 ${fmtTs(ts)}</span>${stale?'<span class="stale-tag">STALE</span>':''}`}
 function clearTimers(){Object.values(state.timers).forEach(clearTimeout);state.timers={}}
-const tabRefresh={overview:120000,coins:300000,sentiment:1800000,flows:300000,markets:60000,liquidation:1800000,'chip-distribution':300000,signals:900000,access:60000,assets:300000,news:60000,lsr:300000,funding:300000,consensus:600000,countdown:60000,messages:60000,monitor:60000,research:120000,today:120000,'market-map':300000,events:300000,'cross-asset':300000,watchlist:300000};
+const tabRefresh={overview:120000,coins:300000,sentiment:1800000,flows:300000,markets:60000,liquidation:1800000,'chip-distribution':300000,signals:900000,access:60000,assets:300000,news:60000,lsr:300000,funding:300000,consensus:600000,countdown:60000,messages:60000,monitor:60000,research:120000,today:120000,'market-map':900000,events:300000,'cross-asset':300000,watchlist:300000};
 function startTabTimer(id,fn){clearTimeout(state.timers[id+'_t']);state.timers[id+'_t']=setTimeout(()=>{if(state.tab===id)fn();startTabTimer(id,fn)},tabRefresh[id]||120000)}
 
 /* ================= Tab 定义 ================= */
@@ -464,250 +464,6 @@ function barChartSVG(items,opts){ // items:[{label,value,color?}]
 /* ================= PANEL: 总览 ================= */
 const PANELS={};
 
-/* ================= PANEL: 监测中心（2026-10-21 v7） ================= */
-PANELS.monitor=async function(){
-  startTabTimer('monitor',PANELS.monitor);
-  const main=$('#main');
-  main.innerHTML='<div class="card" style="margin-bottom:14px">'
-    +'<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">'
-    +'<div><div style="font-size:20px;font-weight:800">🛰️ 监测中心</div>'
-    +'<div style="color:var(--muted);font-size:12px;margin-top:4px">统一告警 · SLO · 跨源一致性 · 评分卡</div></div>'
-    +'<button class="btn secondary" id="monRefresh">⟳ 刷新</button></div>'
-    +'<div id="monStats" style="margin-top:14px;color:var(--muted);font-size:12px">加载中…</div></div>'
-    +'<div class="card" style="margin-bottom:14px"><div style="font-weight:800;margin-bottom:8px">活动告警</div><div id="monAlerts">加载中…</div></div>'
-    +'<div class="card" style="margin-bottom:14px"><div style="font-weight:800;margin-bottom:8px">数据源 SLO（24h）</div><div id="monSlo">加载中…</div></div>'
-    +'<div class="card"><div style="font-weight:800;margin-bottom:8px">告警评分卡（30d）</div><div id="monScore">加载中…</div></div>';
-  $('#monRefresh').onclick=function(){PANELS.monitor()};
-  const res=await Promise.all([api('/api/alerts?state=active&limit=100'),api('/api/slo?hours=24'),api('/api/alerts/scorecard?days=30')]);
-  const a=res[0],s=res[1],c=res[2];
-  if(a&&a.__needLogin){main.innerHTML='<div class="lock-card"><div class="lock-title">请先登录</div></div>';return}
-  const st=(a&&a.stats)||{};
-  const sev=(st.by_severity||{});
-  $('#monStats').innerHTML='<span style="color:var(--up);font-weight:800">活动 '+(st.open||0)+'</span> · P0 '+(sev.P0||0)+' · P1 '+(sev.P1||0)+' · P2 '+(sev.P2||0)+' · 24h '+(st.last_24h||0)+' · MTTA '+(st.ack&&st.ack.mtta_sec!=null?Math.round(st.ack.mtta_sec/60)+'m':'—')+' · MTTR '+(st.resolved&&st.resolved.mttr_sec!=null?Math.round(st.resolved.mttr_sec/60)+'m':'—');
-  const sevColor={P0:'#b83a2e',P1:'#d99e2b',P2:'#4da6ff'};
-  const rows=(a&&a.alerts)||[];
-  if(!rows.length){$('#monAlerts').innerHTML='<div style="color:var(--muted)">当前无活动告警</div>'}
-  else{
-    $('#monAlerts').innerHTML=rows.map(function(x){
-      const col=sevColor[x.severity]||'#888';
-      const ack=x.state==='ack'?'<span style="color:var(--up)">已确认</span>':'';
-      const detail=x.detail?'<div style="color:var(--muted);font-size:12px;margin-top:6px;white-space:pre-wrap">'+esc(x.detail)+'</div>':'';
-      return '<div style="border-left:4px solid '+col+';padding:10px 12px;margin-bottom:8px;background:rgba(255,255,255,.03);border-radius:6px">'
-        +'<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div>'
-        +'<span style="color:'+col+';font-weight:800;font-size:12px">'+esc(x.severity)+'</span>'
-        +'<span style="font-weight:700;margin-left:8px">'+esc(x.title)+'</span>'
-        +'<span style="color:var(--muted);font-size:11px;margin-left:8px">'+esc(x.rule||'')+' · '+Math.round((x.age_sec||0)/60)+'m前 · ×'+(x.count||1)+' '+ack+'</span></div>'
-        +'<div style="display:flex;gap:6px"><button class="btn secondary" data-ack="'+x.id+'" style="font-size:11px;padding:3px 10px">确认</button>'
-        +'<button class="btn secondary" data-silence="'+x.id+'" style="font-size:11px;padding:3px 10px">静默1h</button></div></div>'
-        +detail+'</div>';
-    }).join('');
-    $$('#monAlerts [data-ack]').forEach(function(b){b.onclick=async function(){await api('/api/alerts/'+b.dataset.ack+'/ack',{method:'POST',body:'{}'});PANELS.monitor()}});
-    $$('#monAlerts [data-silence]').forEach(function(b){b.onclick=async function(){await api('/api/alerts/'+b.dataset.silence+'/silence',{method:'POST',body:JSON.stringify({minutes:60})});PANELS.monitor()}});
-  }
-  const sl=(s&&s.sources)||[];
-  if(!sl.length){$('#monSlo').innerHTML='<div style="color:var(--muted)">暂无数据</div>'}
-  else{
-    $('#monSlo').innerHTML='<table style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr style="color:var(--muted);text-align:left"><th>源</th><th>成功</th><th>目标</th><th>燃烧率</th><th>p95</th></tr></thead><tbody>'
-      +sl.map(function(x){return '<tr style="border-top:1px solid rgba(255,255,255,.06)"><td>'+esc(x.source)+'</td><td style="color:'+(x.status==='ok'?'var(--up)':'#d99e2b')+'">'+x.success_pct+'%</td><td>'+x.target_pct+'%</td><td>'+x.burn_rate+'</td><td>'+(x.p95_ms==null?'—':x.p95_ms+'ms')+'</td></tr>'}).join('')
-      +'</tbody></table>';
-  }
-  const sc=(c&&c.rows)||[];
-  if(!sc.length){$('#monScore').innerHTML='<div style="color:var(--muted)">暂无已评估告警（需先产生带币种的告警）</div>'}
-  else{
-    $('#monScore').innerHTML='<table style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr style="color:var(--muted);text-align:left"><th>规则</th><th>级别</th><th>周期</th><th>样本</th><th>命中率</th><th>平均收益</th></tr></thead><tbody>'
-      +sc.map(function(x){return '<tr style="border-top:1px solid rgba(255,255,255,.06)"><td>'+esc(x.rule)+'</td><td>'+esc(x.severity)+'</td><td>'+(x.horizon_sec/60)+'m</td><td>'+x.samples+'</td><td>'+(x.hit_rate_pct==null?'—':x.hit_rate_pct+'%')+'</td><td>'+(x.avg_ret_pct==null?'—':x.avg_ret_pct+'%')+'</td></tr>'}).join('')
-      +'</tbody></table>';
-  }
-};
-
-
-/* ================= PANEL: 消息面 ================= */
-PANELS.news=async function(){startTabTimer("news",PANELS.news);
-  const main=$("#main");
-  main.innerHTML=`<div id="ecoCalCard"></div>
-  <div class="news-header">
-    <div class="news-bar" id="newsSrcBar">
-      <button class="src-btn active" data-src="all">${T("全部","All")}</button>
-      <button class="src-btn" data-src="jin10">💰 金十</button>
-      <button class="src-btn" data-src="odaily">深潮</button>
-      <button class="src-btn" data-src="blockbeats">律动</button>
-      <button class="src-btn" data-src="chainthink">🔗 链智库</button>
-      <button class="src-btn" data-src="wallstreetcn">💹 华尔街</button>
-      <button class="src-btn" data-src="cointelegraph">🗞️ CoinTelegraph</button>
-      <button class="src-btn" data-src="decrypt">🔐 Decrypt</button>
-      <button class="src-btn" data-src="cryptonews">Cryptonews</button>
-    </div>
-    <div class="src-legend">
-      <span><span class="dot" style="background:var(--up)"></span>${T("利多","Bullish")}</span>
-      <span><span class="dot" style="background:var(--down)"></span>${T("利空","Bearish")}</span>
-      <span class="news-refresh" id="newsRefreshBtn">⟳ ${T("刷新","Refresh")}</span>
-    </div>
-  </div>
-  <div id="newsList"><div class="news-loading">${T("加载中…","Loading...")}</div></div>`;
-  loadEcoCalendar();
-  const render=(src)=>{loadNews(src)};
-  $$("#newsSrcBar .src-btn").forEach(b=>b.onclick=()=>{
-    $$("#newsSrcBar .src-btn").forEach(x=>x.classList.remove("active"));
-    b.classList.add("active");
-    render(b.dataset.src);
-  });
-  $("#newsRefreshBtn").onclick=async()=>{
-    $("#newsRefreshBtn").textContent=`⟳ ${T("刷新中…","Refreshing...")}`;
-    await api("/api/news/refresh",{method:"POST",body:"{}"});
-    render(document.querySelector("#newsSrcBar .src-btn.active").dataset.src);
-    setTimeout(()=>$("#newsRefreshBtn").textContent=`⟳ ${T("刷新","Refresh")}`,1000);
-  };
-  render("all");
-};
-
-/* ================= 关键经济事件预览（FF + 金十，前后 7 天） ================= */
-const ECO_FLAGS={US:'🇺🇸',CN:'🇨🇳',EU:'🇪🇺',UK:'🇬🇧',GB:'🇬🇧',JP:'🇯🇵',AU:'🇦🇺',CA:'🇨🇦',CH:'🇨🇭',DE:'🇩🇪',FR:'🇫🇷',NZ:'🇳🇿',KR:'🇰🇷',IN:'🇮🇳',BR:'🇧🇷',MX:'🇲🇽',IT:'🇮🇹',ES:'🇪🇸',NL:'🇳🇱'};
-function ecoFlag(c){return ECO_FLAGS[c]||(c?c:'🌐')}
-function ecoStars(imp){return imp==='high'?'<span style="color:#e0533d">★★★</span>':imp==='medium'?'<span style="color:#d9a441">★★</span>':'<span style="color:#666">★</span>'}
-function ecoChip(label,val,color){return val!=null?'<span style="font-size:10px;color:'+(color||'var(--text2)')+';background:var(--bg0);padding:1px 6px;border-radius:3px;margin-left:4px">'+esc(label)+' '+esc(String(val))+'</span>':''}
-function ecoDayLabel(ds){
-  if(!ds)return T('未定','TBA');
-  const now=new Date();
-  const today=now.toLocaleDateString('en-CA');
-  if(ds===today)return T('今天','Today');
-  const tm=new Date(Date.now()+86400000).toLocaleDateString('en-CA');
-  if(ds===tm)return T('明天','Tomorrow');
-  const wd=['周日','周一','周二','周三','周四','周五','周六'][new Date(ds+'T12:00:00+08:00').getDay()];
-  return ds.slice(5)+' '+wd;
-}
-var ecoEVT=[];
-function ecoPick(idx,el){
-  document.querySelectorAll('.eco-evt').forEach(function(x){x.style.outline='';x.style.opacity='.72'});
-  if(el){el.style.outline='2px solid var(--amber)';el.style.opacity='1'}
-  var d=ecoEVT[idx],box=document.getElementById('ecoDetail');
-  if(!d||!box)return;
-  var dirClr=d.direction==='bullish'?'#5f9e7a':d.direction==='bearish'?'#c06a5e':'var(--text2)';
-  var h='<div style="font-size:11px;color:var(--text3)">'+(d.country?ecoFlag(d.country)+' '+esc(d.country)+' ':'')+(d.currency?'['+esc(d.currency)+'] ':'')+esc(d.date||'')+' '+(d.time||'')+' \u00b7 '+esc(d.title_zh||d.title)+(d.impact?' \u00b7 '+esc(d.impact):'')+(d.source?(' \u00b7 '+esc(d.source==='jin10-hint'?'金十前瞻':'FF')):'')+'</div>';
-  if(d.forecast!=null)h+='<div style="font-size:12px;margin-top:4px">'+T('预期','Forecast')+': <b style="color:#d9a441">'+esc(String(d.forecast))+'</b></div>';
-  if(d.previous!=null)h+='<div style="font-size:12px">'+T('前值','Previous')+': <b>'+esc(String(d.previous))+'</b></div>';
-  if(d.actual!=null)h+='<div style="font-size:12px;color:'+dirClr+'">'+T('公布','Actual')+': <b>'+esc(String(d.actual))+'</b></div>';
-  if(d.direction&&d.actual!=null)h+='<div style="font-size:11px;color:'+dirClr+';margin-top:2px">'+(d.direction==='bullish'?T('🟢 利多','🟢 Bull'):d.direction==='bearish'?T('🔴 利空','🔴 Bear'):T('⚪ 中性','⚪ Neutral'))+'</div>';
-  if(d.title)h+='<div style="font-size:10px;color:var(--text3);margin-top:5px;line-height:1.5">'+esc(String(d.title).slice(0,180))+'</div>';
-  box.innerHTML=h;
-}
-async function loadEcoCalendar(){
-  const card=document.getElementById('ecoCalCard');
-  if(!card)return;
-  try{
-    const r=await fetch('/api/eco-calendar').then(x=>x.json());
-    if(!r||!r.ok){card.innerHTML='';return}
-    const future=r.future||[],past=r.past||[];
-    // 未来事件按天分组
-    const byDay={};
-    future.forEach(function(e){const k=e.date||'TBA';if(!byDay[k])byDay[k]=[];byDay[k].push(e)});
-    Object.keys(byDay).forEach(function(k){byDay[k].sort(function(a,b){return (a.ts||0)-(b.ts||0)})});
-    ecoEVT=[];
-    // ---- 左：历史 15 天利多利空大框 ----
-    let histHtml='';
-    past.forEach(function(e){
-      const idx=ecoEVT.length;ecoEVT.push(e);
-      const dc=e.direction==='bullish'?'#5f9e7a':e.direction==='bearish'?'#c06a5e':'#8a8f98';
-      const dEmo=e.direction==='bullish'?'🟢':e.direction==='bearish'?'🔴':'⚪';
-      const dTxt=e.direction==='bullish'?'▲ 利多':e.direction==='bearish'?'▼ 利空':'· 中性';
-      histHtml+='<div class="eco-evt" onclick="ecoPick('+idx+',this)" style="display:flex;gap:5px;align-items:center;padding:3px 6px;border-left:3px solid '+dc+';background:var(--bg2);border-radius:0 4px 4px 0;margin-bottom:3px;cursor:pointer;font-size:10px;line-height:1.4">'
-        +'<span style="color:var(--text3);font-family:var(--mono);flex-shrink:0">'+esc((e.date||'').slice(5))+'</span>'
-        +'<span style="color:var(--text2);font-family:var(--mono);flex-shrink:0">'+esc(e.time||'')+'</span>'
-        +'<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text2)">'+esc(e.title_zh||e.name||e.title)+'</span>'
-        +'<span style="color:'+dc+';flex-shrink:0;font-weight:600">'+dEmo+' '+dTxt+'</span>'
-        +'</div>';
-    });
-    const histBox='<div style="flex:0 0 268px;max-height:440px;overflow-y:auto;background:var(--bg0);border:1px solid var(--line);border-radius:8px;padding:8px 8px 6px">'
-      +'<div style="font-size:11px;font-weight:700;color:var(--text3);margin-bottom:6px">📜 '+T('历史 15 天 · 利多利空','Past 15d \u00b7 Impact')+' <span class="data-ts">'+past.length+'</span></div>'
-      +(histHtml||'<div style="font-size:10px;color:#555;padding:6px">'+T('暂无（数据积累中）','Collecting...')+'</div>')
-      +'</div>';
-    // ---- 右：连续 8 天时间轴（今天 ~ +7） ----
-    let cols='';
-    const todayDs=new Date().toLocaleDateString('en-CA');
-    for(let i=0;i<8;i++){
-      const ds=new Date(Date.now()+i*86400000).toLocaleDateString('en-CA');
-      const isToday=ds===todayDs;
-      const wd=['周日','周一','周二','周三','周四','周五','周六'][new Date(ds+'T12:00:00+08:00').getDay()];
-      const dayTxt=isToday?T('今天','Today'):(ds.slice(5)+' '+wd);
-      let blocks='';
-      (byDay[ds]||[]).forEach(function(e){
-        const idx=ecoEVT.length;ecoEVT.push(e);
-        const isHint=e.source==='jin10-hint';
-        const c=e.impact==='high'?'#e0533d':'#d9a441';
-        const bg='rgba('+(e.impact==='high'?'224,83,61':'217,164,65')+',.13)';
-        let cd='';
-        if(!isHint&&e.ts){const left=e.ts*1000-Date.now();if(left>0&&left<24*3600*1000){cd='<div style="font-size:9px;color:'+c+'">⏳ '+Math.floor(left/3600000)+'h'+String(Math.floor(left%3600000/60000)).padStart(2,'0')+'m</div>';}}
-        blocks+='<div class="eco-evt" onclick="ecoPick('+idx+',this)" style="padding:4px 6px;border-radius:6px;margin-bottom:4px;cursor:pointer;background:'+bg+';border:1px solid '+c+';font-size:10px;line-height:1.45">'
-          +'<div style="font-size:9px;color:'+c+'">'+(e.impact==='high'?'★★★':'★★')+(e.time?' \u00b7 '+esc(e.time):'')+'</div>'
-          +(isHint?'<div style="font-size:9px;color:#8a8f98">'+T('金十前瞻','hint')+'</div>':'')+cd
-          +'<div style="color:#e8e8e8;font-weight:600">'+(e.direction==='bullish'?'🟢':e.direction==='bearish'?'🔴':'')+' '+esc(String(e.title_zh||e.title).slice(0,14))+'</div>'
-          +'</div>';
-      });
-      if(!blocks)blocks='<div style="font-size:9px;color:#4a4f58;text-align:center;padding:10px 0">—</div>';
-      cols+='<div style="min-width:112px;flex-shrink:0"'+(isToday?' data-today="1"':'')+'>'
-        +'<div style="font-size:11px;font-weight:700;color:'+(isToday?'#d4af37':'var(--text3)')+';margin-bottom:5px;text-align:center;padding-bottom:4px;border-bottom:1px solid var(--line)">'+esc(dayTxt)+'</div>'
-        +blocks+'</div>';
-    }
-    let html='<div class="card" style="margin-bottom:12px"><div class="card-title">🗓️ '+T('关键经济事件','Key Events')+'<span class="data-ts" style="margin-left:auto">'+T('未来 7 天','Next 7d')+' \u00b7 '+T('历史','Past')+' '+past.length+' \u00b7 '+(r.updated_at?r.updated_at.slice(5,16).replace('T',' '):'')+'</span></div>'
-      +'<div style="display:flex;gap:12px;align-items:flex-start">'+histBox
-      +'<div style="flex:1;min-width:0"><div style="display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px">'+cols+'</div>'
-      +'<div id="ecoDetail" style="background:var(--bg0);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:11px;color:var(--text3);min-height:30px">'+T('点击事件查看预期 / 前值 / 公布详情','Click an event for details')+'</div>'
-      +'</div></div>'
-      +'<div class="data-ts" style="margin-top:6px">'+T('来源','Source')+': ForexFactory + 金十 + 本地库 \u00b7 '+T('红=高重要 黄=中 绿=利多 红=利空','Red=high Yellow=med Green=+ Red=-')+'</div></div>';
-    card.innerHTML=html;
-    try{var tl=card.querySelector('[data-today="1"]');if(tl)tl.scrollIntoView({inline:'center',block:'nearest'});}catch(e){}
-    clearTimeout(loadEcoCalendar._t);
-    loadEcoCalendar._t=setTimeout(function(){try{loadEcoCalendar()}catch(e){}},60000);
-  }catch(e){card.innerHTML='';}
-}
-function ecodayLabelSafe(ds){try{return ecoDayLabel(ds)}catch(e){return ds}}
-
-async function loadNews(src){
-  const el=$("#newsList");
-  if(!el)return;
-  const r=await api("/api/news");
-  if(!r.ok||!r.items){el.innerHTML=`<div class="news-empty">${T("加载失败","Load failed")}</div>`;return}
-  let items=r.items;
-  if(src!=="all")items=items.filter(i=>i.source===src);
-  if(!items.length){el.innerHTML=`<div class="news-empty">${T("暂无消息","No news")}</div>`;return}
-  const now=Date.now();
-  el.innerHTML=items.map((n,i)=>{
-    const dt=n.ts?fmtDate(n.ts*1000):n.time||"";
-    const sentCls=n.sentiment||"neutral";
-    const sentEmo={bullish:'🟢',bearish:'🔴',neutral:'⚪'}[sentCls]||'⚪';
-    const sentLabel={bullish:T('利多','Bullish'),bearish:T('利空','Bearish'),neutral:T('中性','Neutral')}[sentCls];
-    const inf=Math.max(0,Math.min(5,Math.round(n.influence||1)));
-    const stars="★".repeat(inf)+"☆".repeat(5-inf);
-    const url=n.url||n.sourceUrl||"";
-    return '<div class="news-item" style="animation:fadeIn .25s '+(i*0.03)+'s both">'
-      +'<div class="news-influence"><div class="stars">'+stars+'</div><div style="font-size:9px;margin-top:2px">'+inf+'</div></div>'
-      +'<div class="news-body">'
-      +'<div><span class="news-tag '+sentCls+'">'+sentEmo+' '+sentLabel+'</span>'
-      +'<a class="news-title" href="'+esc(url)+'" target="_blank" rel="noopener">'+(inf>=4?'⚡':'')+esc(n.title||n.content.slice(0,60))+'</a></div>'
-      +'<div class="news-content">'+esc(n.content?n.content.slice(0,200):"")+'</div>'
-      +'<div class="news-meta">'
-      +'<span class="news-src">'+esc(n.sourceLabel||n.source)+'</span>'
-      +'<span class="news-time">'+dt+'</span>'
-      +'</div></div></div>';
-  }).join("");
-}
-
-function fmtDate(ts){
-  // 统一用 Asia/Shanghai 时区，避免服务器/浏览器时区差异导致时间错位
-  const d=new Date(ts);
-  const now=new Date();
-  const diff=now-d;
-  if(diff<60000)return `${T('刚刚','just now')}`;
-  if(diff<3600000)return Math.floor(diff/60000)+`${T('分钟前','m ago')}`;
-  if(diff<86400000)return Math.floor(diff/3600000)+`${T('小时前','h ago')}`;
-  const parts=new Intl.DateTimeFormat('zh-CN',{hour12:false,timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(d);
-  const g=p=>{const x=parts.find(q=>q.type===p);return x?x.value:''};
-  const mm=g('month'),dd=g('day'),hh=g('hour'),mi=g('minute');
-  const shYear=new Date(ts+8*3600*1000).getUTCFullYear();
-  const nowYear=new Date(Date.now()+8*3600*1000).getUTCFullYear();
-  if(shYear===nowYear)return mm+"/"+dd+" "+hh+":"+mi;
-  return shYear+"/"+mm+"/"+dd+" "+hh+":"+mi;
-}
-
 PANELS.overview=async function(){startTabTimer('overview',PANELS.overview);
   // Coinglass Pro 摘要卡（2026-08-22：会员可见，异步填充）
   try {
@@ -727,6 +483,22 @@ PANELS.overview=async function(){startTabTimer('overview',PANELS.overview);
         +'</div>';
     }).catch(function(){});
   } catch (e) {}
+
+  // 二级数据速览：宏观体制 + 消息面多空（异步填充，不阻塞主内容）
+  (function(){
+    try {
+      Promise.all([api('/api/macro/dashboard'), api('/api/news')]).then(function(r){
+        var md = r[0], nw = r[1];
+        var el = $('#ovSecondary'); if (!el) return;
+        var regime = (md && md.ok && md.regime) ? esc(md.regime) : '—';
+        var conf = (md && md.ok && md.confidence != null) ? md.confidence + '%' : '—';
+        var share = (nw && nw.ok && nw.bias_24h && nw.bias_24h.scored) ? nw.bias_24h.bull_share : null;
+        var shareTxt = share == null ? '—' : share.toFixed(1) + '%';
+        var shareCls = share == null ? '' : share >= 58 ? 'up' : share <= 42 ? 'down' : 'mid';
+        el.innerHTML = '<div class="card" style="margin-bottom:12px"><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn secondary" style="font-size:12px;padding:6px 12px" onclick="switchTab(\'assets\')">🌐 '+T('宏观体制','Macro Regime')+'：<b>'+regime+'</b>（'+conf+'）</button><button class="btn secondary" style="font-size:12px;padding:6px 12px" onclick="switchTab(\'news\')">📰 '+T('消息面多头占比','News bull share')+'：<b class="'+shareCls+'">'+shareTxt+'</b></button></div></div>';
+      }).catch(function(){});
+    } catch (e) {}
+  })();
 
   const main=$('#main');
   main.innerHTML='<div class="card" style="text-align:center;padding:60px 20px;animation:fadeIn .3s">加载中…</div>';
@@ -878,7 +650,7 @@ PANELS.overview=async function(){startTabTimer('overview',PANELS.overview);
         box.innerHTML=candleChartSVG(candles,{w:640,h:260,yLabel:v=>Number(v).toFixed(1)});
       });
     }
-    main.innerHTML=heroHtml+'<div class="posture-dashboard">'
+    main.innerHTML='<div id="ovSecondary"></div>'+heroHtml+'<div class="posture-dashboard">'
       // LEFT: Speedometer
       +'<div class="posture-gauge"><div class="gauge-score-text" style="color:'+zoneColor+'">'+(score>0?'+':'')+score.toFixed(1)+'</div>'
       +'<div class="gauge-state-text" style="color:'+zoneColor+'">'+stateLabel+'</div>'
@@ -1844,86 +1616,6 @@ PANELS.oracle=async function(){startTabTimer('oracle',PANELS.oracle);
   }catch(e){main.innerHTML='<div class="card">加载异常: '+esc(e.message)+'</div>';}
 };;
 
-PANELS.onchain=async function(){startTabTimer('onchain',PANELS.onchain);
-  const main=$('#main');
-  main.innerHTML='<div class="card">'+T('加载中…','Loading…')+'</div>';
-  try{
-    const d=await fetch('/api/onchain').then(function(r){return r.json()});
-    if(!d||!d.ok){main.innerHTML='<div class="card">'+T('数据不可用','Data unavailable')+'</div>';return}
-    var whales=(d.whales||[]).slice(0,15);
-    var moves=(d.big_moves||[]).slice(0,15);
-    var btcTxs=(d.btc_whale_txs||[]).slice(0,20);
-    var whaleRows=whales.map(function(w,i){
-      // 字段映射：LSR whale 榜真实字段 whale_ratio / whale_delta_4h（旧代码误用 long_short_ratio/delta_24h 导致全 --）
-      var wr=w.whale_ratio!=null?w.whale_ratio:(w.ratio!=null?w.ratio:null);
-      var dv=w.whale_delta_4h!=null?w.whale_delta_4h:(w.delta_4h!=null?w.delta_4h:(w.delta_2m!=null?w.delta_2m:w.delta));
-      var wCls=wr!=null?(wr>1.5?'var(--up)':wr<0.67?'var(--down)':'var(--text2)'):'#888';
-      var lr=wr!=null?('<span style="color:'+wCls+';font-weight:600">'+Number(wr).toFixed(2)+'</span>'):'<span style="color:#888">--</span>';
-      var delta=dv!=null?('<span style="color:'+(dv>=0?'var(--up)':'var(--down)')+'">'+(dv>=0?'+':'')+(dv*100).toFixed(2)+'%</span>'):'<span style="color:#888">--</span>';
-      var qty=w.long_qty!=null||w.short_qty!=null
-        ?('<span style="color:var(--text2)">多 '+(w.long_qty!=null?fmtUsd(w.long_qty):'--')+' / 空 '+(w.short_qty!=null?fmtUsd(w.short_qty):'--')+'</span>')
-        :'<span style="color:#888">--</span>';
-      return '<tr><td class="num">'+(i+1)+'</td><td>'+esc(w.symbol||'?').replace(/USDT$/,'')+'</td><td class="num">'+lr+'</td><td class="num">'+delta+'</td><td>'+qty+'</td></tr>';
-    }).join('');
-    var moveRows=moves.map(function(m,i){
-      var oiChg=m.oi_chg_24h;
-      var cls=oiChg>=0?'style="color:var(--up)"':'style="color:var(--down)"';
-      var sign=oiChg>=0?'+':'';
-      return '<tr><td class="num">'+(i+1)+'</td><td>'+esc(m.symbol)+'</td><td class="num" '+cls+'>'+sign+Number(oiChg).toFixed(2)+'%</td><td class="num">'+fmtUsd(m.oi_usd)+'</td><td class="num">'+fmtPrice(m.price)+'</td></tr>';
-    }).join('');
-    var fmtAddr=function(a){
-      if(!a||!a.addr) return "—";
-      if(a.entity){ return "<span class=\"entity-tag\" title=\""+esc(a.addr)+"\">🏛️ "+esc(a.entity)+"</span>"; }
-      return "<span class=\"addr\" title=\""+esc(a.addr)+"\">"+esc(a.addr.slice(0,10)+"...")+"</span>";
-    };
-    var entityActivity=(d.entity_activity||[]);
-    var whaleTransfers=(d.whale_transfers||[]);
-    var eaRows=entityActivity.map(function(e,i){
-      var usd=e.total_usd||0;
-      var usdStr="$"+(usd>=1e9?(usd/1e9).toFixed(2)+"B":(usd/1e6).toFixed(0)+"M");
-      return '<tr><td class="num">'+(i+1)+'</td><td><b>'+esc(e.entity)+'</b></td><td class="num">'+e.count+'</td><td class="num" style="color:var(--up)">'+usdStr+'</td><td class="num">'+fmtUsd(e.max_usd||0)+'</td></tr>';
-    }).join('');
-    var wtRows=whaleTransfers.map(function(t,i){
-      var ent=t.entity?(esc(t.entity)):'<span style="color:#888">未知</span>';
-      var usd=t.amount_usd?fmtUsd(t.amount_usd):'--';
-      var time=t.time?(t.time.slice(0,16).replace('T',' ')):'--';
-      return '<tr><td class="num">'+(i+1)+'</td><td>'+ent+'</td><td class="num">'+esc(t.token||'')+'</td><td class="num" style="color:var(--up)">'+usd+'</td><td style="font-family:mono;font-size:9px">'+esc(t.time||'').replace('T',' ').slice(0,16)+'</td></tr>';
-    }).join('');
-    var btcRows=btcTxs.map(function(tx,i){
-      var txid=tx.txid||"";
-      var txShort=esc(txid.slice(0,12)+"..."+txid.slice(-6));
-      var usdVal=tx.value_usd?("$"+(tx.value_usd>=1e9?(tx.value_usd/1e9).toFixed(2)+"B":(tx.value_usd/1e6).toFixed(0)+"M")):"--";
-      var froms=(tx.from_addrs&&tx.from_addrs.length)?tx.from_addrs.map(function(a){return fmtAddr(a);}).join("<br>"):"—";
-      var tos=(tx.to_addrs&&tx.to_addrs.length)?tx.to_addrs.map(function(o){return fmtAddr(o)+" <b style=\"font-size:9px;color:var(--text2)\">"+(o.value_btc!=null?Number(o.value_btc).toFixed(1)+"B":"")+"</b>";}).join("<br>"):"—";
-      return "<tr><td class=\"num\">"+(i+1)+"</td><td title=\""+esc(txid)+"\" style=\"font-family:mono;font-size:10px\">"+txShort+"</td><td class=\"num\">"+Number(tx.value_btc).toFixed(2)+"</td><td class=\"num\">"+usdVal+"</td><td>"+froms+"</td><td>"+tos+"</td></tr>";
-    }).join("");
-var tsHtml=(d.data_ts?'<span class="data-ts">数据 '+fmtTs(d.data_ts)+'</span>':'');
-    main.innerHTML='<div class="card"><div class="card-title">🔍 '+T('大户链上地址追踪','Whale Address Tracker')+'</div>'
-      +(btcRows?'<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>交易ID</th><th>BTC</th><th>价值</th><th>发送方地址</th><th>接收方地址</th></tr></thead><tbody>'+btcRows+'</tbody></table></div>':'<div class="empty">暂无巨鲸交易</div>')
-      +'<div class="data-ts" style="margin-top:6px">来源: mempool.space 实时内存池</div></div>'
-      +'<div class="card"><div class="card-title">🏛️ '+T('知名机构资金动向','Known Entity Activity')+'</div>'
-      +(eaRows?'<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>机构</th><th>笔数</th><th>转账总额</th><th>单笔最大</th></tr></thead><tbody>'+eaRows+'</tbody></table></div>':'<div class="empty">暂无机构数据</div>')
-      +'<div class="data-ts" style="margin-top:6px">来源: blockchain.watch 开源数据集（Binance/Coinbase/Kraken/Bybit/OKX 等冷热钱包）</div></div>'
-      +'<div class="card"><div class="card-title">📤 '+T('知名机构转账明细','Known Entity Transfers')+'</div>'
-      +(wtRows?'<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>机构</th><th>币种</th><th>金额</th><th>时间</th></tr></thead><tbody>'+wtRows+'</tbody></table></div>':'<div class="empty">暂无转账明细</div>')
-      +'<div class="data-ts" style="margin-top:6px">'+T('命中标签库的机构地址转账；资金流入交易所=潜在抛压，流出=潜在吸筹','Tagged entity transfers; inflow=pressure, outflow=accumulation')+'</div></div>'
-      +'<div class="card"><div class="card-title">🐋 巨鲸地址监控 · LSR 大户榜单</div>'
-      +(whaleRows?'<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>币种</th><th>多空比</th><th>4h Delta</th><th>多/空持仓</th></tr></thead><tbody>'+whaleRows+'</tbody></table></div>':'<div class="empty">暂无巨鲸数据</div>')
-      +'<div class="data-ts" style="margin-top:6px">'+T('来源: ','Source: ')+'Coinglass LSR 大户榜单</div></div>'
-      +'<div class="card"><div class="card-title">📊 大额 OI 异动 · 24h 持仓量变化 TOP15</div>'
-      +(moveRows?'<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>币种</th><th>OI 24h</th><th>持仓量</th><th>价格</th></tr></thead><tbody>'+moveRows+'</tbody></table></div>':'<div class="empty">暂无异常数据</div>')
-      +'<div class="data-ts" style="margin-top:6px">'+T('来源: ','Source: ')+'Coinglass 合约市场</div></div>'
-      +'<div class="card"><div class="card-title">数据说明</div>'
-      +'<div class="verdict-block" style="font-size:12px;line-height:1.7">'
-      +'BTC 巨鲸交易来自 mempool.space 内存池，展示当前等待确认的 >0.5 BTC 大额交易。'
-      +'LSR 大户榜单来自 Coinglass，反映各币种大户多空方向变化。'
-      +'OI 异动标记 24h 持仓量变化最大的合约市场。以上数据仅供研究，不构成投资建议。'
-      +'</div></div>';
-  }catch(e){main.innerHTML='<div class="card">加载异常: '+esc(e.message)+'</div>';}
-};;
-
-'use strict';
-/* ================= PANEL: 8币立场 ================= */
 PANELS.coins=async function(){startTabTimer('coins',PANELS.coins);
   const main=$('#main');
   main.innerHTML='<div class="card">'+T('加载中…','Loading…')+'</div>';
@@ -2265,11 +1957,15 @@ fetch('/api/oi-summary').then(function(r){return r.json()}).then(function(oi){
     var s=g.series||{};
     var fmtCap=function(v){return v==null?'\u2014':(v>=1e12?(v/1e12).toFixed(2)+'T':(v/1e9).toFixed(0)+'B')};
     var mk=function(pts,color,fmt,ymin,ymax,gn,extras){
+      // 先剔除 0/负数/非数值点：成交额历史估算失败会留下 0，折线会突然垂直砸到 0
+      pts=(pts||[]).filter(function(p){return p&&p.y!=null&&isFinite(p.y)&&p.y>0});
       if(!pts||pts.length<2)return '<div class="empty">\u2014</div>';
-      var opt={color:color,yLabel:fmt,gridN:gn||5,xTickStep:Math.max(1,Math.ceil(pts.length/6)),xTickFmt:function(i){return pts[i].x.slice(5)},smooth:true,smoothTension:0.6};
+      var ys=pts.map(function(p){return Number(p.y)});
+      if(ymin==null)ymin=Math.max(0,Math.min.apply(null,ys)*0.95);
+      if(ymax==null)ymax=Math.max.apply(null,ys)*1.08;
+      if(ymax<=ymin)ymax=ymin+1;
+      var opt={color:color,yLabel:fmt,gridN:gn||5,xTickStep:Math.max(1,Math.ceil(pts.length/6)),xTickFmt:function(i){return pts[i].x.slice(5)},smooth:true,smoothTension:0.6,yMin:ymin,yMax:ymax};
       if(extras&&extras.length)opt.extras=extras;
-      if(ymin!=null)opt.yMin=ymin;
-      if(ymax!=null)opt.yMax=ymax;
       return '<div class="chart-box">'+lineChartSVG(pts,opt)+'</div>';
     };
     el.innerHTML='<div class="card-title">'+T('\u5e02\u573a\u5168\u5c40 \u00b7 30 \u65e5','Market Global \u00b7 30d')+'<span style="margin-left:auto" class="data-ts">CoinGecko</span></div>'
@@ -2278,10 +1974,10 @@ fetch('/api/oi-summary').then(function(r){return r.json()}).then(function(oi){
       +'<div class="oi-i"><div class="oi-l">'+T('24h \u6210\u4ea4\u989d','24h Volume')+'</div><div class="oi-v" style="color:#6ea8d8">'+fmtCap(cur.total_volume_usd)+'</div></div>'
       +'<div class="oi-i"><div class="oi-l">'+T('BTC \u5e02\u503c\u5360\u6bd4','BTC Dom')+'</div><div class="oi-v" style="color:#8aa37a">'+(cur.btc_dom_pct!=null?cur.btc_dom_pct.toFixed(1)+'%':'\u2014')+'</div></div>'
       +'</div>'
-      +'<div style="font-size:11px;color:var(--text3);margin:8px 0 2px">'+T('\u52a0\u5bc6\u603b\u5e02\u503c','Total Market Cap')+'</div>'+mk(s.mcap,'#d9a441',fmtCap,2e12,3e12)
-      +'<div style="font-size:11px;color:var(--text3);margin:10px 0 2px">'+T('24h \u6210\u4ea4\u989d','24h Volume')+'</div>'+mk(s.volume,'#6ea8d8',fmtCap,0,200e9,10,(function(){
+      +'<div style="font-size:11px;color:var(--text3);margin:8px 0 2px">'+T('\u52a0\u5bc6\u603b\u5e02\u503c','Total Market Cap')+'</div>'+mk(s.mcap,'#d9a441',fmtCap,null,null)
+      +'<div style="font-size:11px;color:var(--text3);margin:10px 0 2px">'+T('24h \u6210\u4ea4\u989d','24h Volume')+'</div>'+mk(s.volume,'#6ea8d8',fmtCap,null,null,8,(function(){
         // 高点连接 + 低点下拉：峰-低-峰交替序列，红线随高低点真实波动
-        var vp=s.volume||[];if(vp.length<6)return[];
+        var vp=(s.volume||[]).filter(function(p){return p&&p.y!=null&&isFinite(p.y)&&p.y>0});if(vp.length<6)return[];
         // 相对高点（span=2）
         var raw=[];
         for(var vi=2;vi<vp.length-2;vi++){
@@ -3153,11 +2849,12 @@ function refreshUserChip(){
 /* ========== 系统蓝图 SVG 拓扑图（工程级 v2 2026-08-22 方案一）========== */
 /* ========== 系统蓝图 v3 双端响应式（大卡片+主线拓扑）2026-08-22 ========== */
 let bpGraphData = null;
-function bpColor(ok, minutes){
+function bpColor(ok, minutes, sla){
   if (ok === false) return '#c06a5e';
   if (minutes == null) return '#888';
-  if (minutes > 120) return '#e0b36a';
-  if (minutes > 60) return '#c9a24a';
+  const lim = sla || 60;
+  if (minutes > lim) return '#c06a5e';
+  if (minutes > lim * 0.75) return '#e0b36a';
   return '#5f9e7a';
 }
 function bpSvgArrow(uid,x1,y1,x2,y2,color){
@@ -3170,9 +2867,11 @@ function renderBlueprint(bp){
   bpGraphData = bp;
   const g = bp.graph||{};
   const sources = g.sources||[], conn = g.connectivity||[], engines = g.engine_nodes||[];
-  const procs = (bp.processes||[]).filter(p=>p.status==='running');
+  const procsAll = (bp.processes||[]);
+  const procs = procsAll.filter(p=>p.status==='running');
   const stats = (bp.tianji&&bp.tianji.stats)||{}, okx = bp.okx||{};
-  const staleN = sources.filter(s=>s.minutes!=null&&s.minutes>60).length;
+  const srcStale = (s)=>s.minutes!=null && s.minutes > (s.sla_min||60);
+  const staleN = sources.filter(srcStale).length;
   const badN = sources.filter(s=>s.ok===false).length;
   const okN = sources.filter(s=>s.ok).length;
   const connRate = sources.length?Math.round(okN/sources.length*100):0;
@@ -3183,9 +2882,9 @@ function renderBlueprint(bp){
 
   /* 智能摘要条（一眼看全局） */
   const sumCls = (badN||staleN)?'warn':'ok';
-  const sumTxt = badN? `⚠️ ${badN} 源连接失败 · ${staleN} 源滞后 · 连通度 ${connRate}%`
-    : staleN? `⚠️ ${staleN} 源滞后(>1h) · 连通度 ${connRate}%`
-    : `✅ 系统健康 · ${okN}/${sources.length} 源在线 · 连通度 ${connRate}% · 无滞后`;
+  const sumTxt = badN? `⚠️ ${badN} 源连接失败 · ${staleN} 源超出采集节奏 · 连通度 ${connRate}%`
+    : staleN? `⚠️ ${staleN} 源超出采集节奏 · 连通度 ${connRate}%`
+    : `✅ 系统健康 · ${okN}/${sources.length} 源在线 · 连通度 ${connRate}% · 全部按节奏更新`;
   html += `<div class="bp-summary ${sumCls}">${sumTxt}</div>`;
 
   /* ① KPI（点击显示详情） */
@@ -3199,9 +2898,12 @@ function renderBlueprint(bp){
   html += `</div>`;
 
   /* ② 主线拓扑（节点可点击看层详情） */
-  const F={w:860,h:150};
+  const F={w:900,h:160};
   function laneBox(cx,cy,w,txt,sub,color,lay){return `<g style="cursor:pointer" onclick="bpShowLayer('${lay}')"><rect x="${cx-w/2}" y="${cy}" width="${w}" height="40" rx="10" fill="var(--bg1)" stroke="${color}" stroke-width="2"/><text x="${cx}" y="${cy+18}" font-size="13" fill="${color}" font-weight="700" text-anchor="middle" font-family="var(--mono)">${txt}</text><text x="${cx}" y="${cy+32}" font-size="9" fill="#7d8590" text-anchor="middle" font-family="var(--mono)">${sub}</text></g>`;}
-  const l1=60,l2=200,l3=340,l4=480,l5=620,wN=150;
+  // 5 个节点等距：宽 158 × 5 + 间距 22 × 4 + 左右 20 = 900
+  const wN=158, gapN=22, x0=20;
+  const cxN = (i) => x0 + wN/2 + i*(wN+gapN);
+  const l1=cxN(0),l2=cxN(1),l3=cxN(2),l4=cxN(3),l5=cxN(4);
   let svg=`<svg viewBox="0 0 ${F.w} ${F.h}" style="width:100%;height:auto">`;
   svg+=`<rect width="${F.w}" height="${F.h}" fill="transparent"/>`;
   svg+=laneBox(l1,55,wN,'📡 数据源',sources.length+' 节点','#4da6ff','src');
@@ -3220,15 +2922,16 @@ function renderBlueprint(bp){
   html += `<div class="bp-section"><div class="bp-section-title">📡 ${T('数据源层','Data Sources')}<span class="bp-tag">${sources.length} 节点 · 点击查看详情</span></div>`;
   for(const gname of groupOrder){
     const items=byGroup[gname]; if(!items||!items.length) continue;
-    const gStale=items.filter(s=>s.minutes!=null&&s.minutes>60).length;
+    const gStale=items.filter(srcStale).length;
     const gBad=items.filter(s=>s.ok===false).length;
     html += `<div style="margin-bottom:12px"><div style="font-size:11px;font-weight:700;color:var(--text2);margin-bottom:6px">${gname} <span style="color:var(--text3);font-weight:400">${items.length} 源${gBad?' · 🔴'+gBad+' 失败':''}${gStale?' · '+gStale+' 滞后':''}</span></div>`;
     html += `<div class="bp-src-grid">`;
     for(const s of items){
-      const c=bpColor(s.ok,s.minutes);
-      const meta = s.ok===false?`🔴 失败 · ${s.ms}ms`
-        : s.minutes==null?`🟢 正常 · 无时间戳`
-        : `🟢 正常 · ${s.ms}ms · ${s.minutes}m前`;
+      const c=bpColor(s.ok,s.minutes,s.sla_min);
+      const meta = s.ok===false?`🔴 失败 · ${s.ms}ms · ${s.cadence||''}节奏`
+        : s.minutes==null?`⚪ 无时间戳 · ${s.cadence||''}节奏`
+        : s.stale?`⚠️ 超时 · ${s.ms}ms · ${s.minutes}m前 · 应≤${s.cadence||''}`
+        : `🟢 正常 · ${s.ms}ms · ${s.minutes}m前 · ${s.cadence||''}节奏`;
       html += `<div class="bp-src-card" style="border-left-color:${c}" onclick="bpShowSource('${s.source}')">
         <div class="name"><span class="dot" style="background:${c};color:${c}"></span>${s.source}<span class="grp">${s.up_rate}%</span></div>
         <div class="meta">${meta}</div>
@@ -3251,16 +2954,17 @@ function renderBlueprint(bp){
   html += `<div class="bp-section"><div class="bp-section-title">🧠 ${T('策略引擎层','Strategy Engines')}<span class="bp-tag">${engines.length} 核心引擎 · 点击看详情</span></div><div class="bp-eng-grid">`;
   for(const e of engines){
     const inPlace = e.mod && mods.has(e.mod);
-    html += `<div class="bp-eng-card" onclick="bpShowEngine('${e.id}','${e.name}','${e.mod||''}')"><div><span class="id">${e.id}</span><span class="name">${e.name}</span><span class="bp-eng-status">${e.live?'🟢':'⚪'}</span></div><div class="mod">${inPlace?'模块在位':'模块缺失'} · ${e.mod||'—'}</div></div>`;
+    html += `<div class="bp-eng-card" onclick="bpShowEngine('${e.id}','${e.name}','${e.mod||''}')" style="border-left-color:${inPlace?'#5f9e7a':'#c06a5e'}"><div><span class="id" style="background:${inPlace?'#5f9e7a':'#c06a5e'}">${e.id}</span><span class="name">${e.name}</span></div><div class="mod">${inPlace?'✅ 模块在位':'⚠️ 模块缺失'} · ${e.mod||'—'}</div></div>`;
   }
   html += `</div></div>`;
 
   /* ⑥ 运行进程（点击详情） */
-  html += `<div class="bp-section"><div class="bp-section-title">🖥 ${T('运行进程','Processes')}<span class="bp-tag">${procs.length} 个 · 点击看详情</span></div><div class="bp-eng-grid">`;
-  for(const p of procs){
-    const cpuCls = p.cpu>80?'#c06a5e':p.cpu>50?'#e0b36a':'#5f9e7a';
+  html += `<div class="bp-section"><div class="bp-section-title">🖥 ${T('运行进程','Processes')}<span class="bp-tag">${procs.length}/${procsAll.length} 在线${procsAll.length-procs.length?` · ${procsAll.length-procs.length} 异常`:''} · 点击看详情</span></div><div class="bp-eng-grid">`;
+  for(const p of procsAll.slice().sort((a,b)=>(a.status==='running'?0:1)-(b.status==='running'?0:1))){
+    const bad = p.status!=='running';
+    const cpuCls = bad?'#c06a5e':p.cpu>80?'#c06a5e':p.cpu>50?'#e0b36a':'#5f9e7a';
     const upH = p.uptime_sec? (p.uptime_sec/3600).toFixed(1)+'h':'—';
-    html += `<div class="bp-eng-card" onclick="bpShowProc('${p.name}')" style="border-left-color:#7c4dff"><div><span class="id" style="background:#7c4dff">${p.pid||'?'}</span><span class="name">${p.name}</span></div><div class="mod" style="color:${cpuCls}">CPU ${p.cpu}% · MEM ${p.mem_mb}MB · 重启${p.restarts||0}次 · ${upH}</div></div>`;
+    html += `<div class="bp-eng-card" onclick="bpShowProc('${p.name}')" style="border-left-color:${bad?'#c06a5e':'#7c4dff'}"><div><span class="id" style="background:${bad?'#c06a5e':'#7c4dff'}">${p.pid||'?'}</span><span class="name">${esc(p.name)}</span></div><div class="mod" style="color:${cpuCls}">${bad?'⚠ '+(p.status_raw||p.status)+' · ':''}CPU ${p.cpu||0}% · MEM ${p.mem_mb||0}MB · 重启${p.restarts||0}次 · ${upH}</div></div>`;
   }
   html += `</div></div>`;
 
@@ -3280,12 +2984,12 @@ function bpShowKpi(kind){
     bpOpenModal(`<div class="bp-modal-t">📶 整体连通度<button class="bp-modal-x" onclick="this.closest('.bp-modal-ov').remove()">✕</button></div>
       <div class="bp-mini-list">${conn.map(c=>`<div class="bp-mini-row"><span class="k">${c.group}</span><span>${c.ok}/${c.total} 通</span><span class="v2">${c.rate}%</span></div>`).join('')}</div>`);
   } else if(kind==='stale'){
-    const st=sources.filter(s=>s.minutes!=null&&s.minutes>60);
+    const st=sources.filter(s=>s.minutes!=null && s.minutes > (s.sla_min||60));
     bpOpenModal(`<div class="bp-modal-t">⏳ 滞后源 (>1h) · ${st.length}<button class="bp-modal-x" onclick="this.closest('.bp-modal-ov').remove()">✕</button></div>
-      ${st.length?`<div class="bp-mini-list">${st.map(s=>`<div class="bp-mini-row"><span class="k">${s.source}</span><span>${s.ok?'🟢':'🔴'}</span><span class="v2">${s.minutes}m前</span></div>`).join('')}</div>`:'<div class="b">✅ 无滞后源</div>'}`);
+      ${st.length?`<div class="bp-mini-list">${st.map(s=>`<div class="bp-mini-row"><span class="k">${s.source}</span><span>${s.ok?'🟢':'🔴'}</span><span class="v2">${s.minutes}m前 / 应≤${s.cadence||''}</span></div>`).join('')}</div>`:'<div class="b">✅ 全部按节奏更新</div>'}`);
   } else if(kind==='eng'){
     bpOpenModal(`<div class="bp-modal-t">🧠 策略引擎 · ${engines.length}<button class="bp-modal-x" onclick="this.closest('.bp-modal-ov').remove()">✕</button></div>
-      <div class="bp-mini-list">${engines.map(e=>`<div class="bp-mini-row" style="cursor:pointer" onclick="bpShowEngine('${e.id}','${e.name}','${e.mod||''}')"><span class="k">${e.id}</span><span>${e.name}</span><span class="v2">${e.live?'🟢':'⚪'}</span></div>`).join('')}</div>`);
+      <div class="bp-mini-list">${engines.map(e=>`<div class="bp-mini-row" style="cursor:pointer" onclick="bpShowEngine('${e.id}','${e.name}','${e.mod||''}')"><span class="k">${e.id}</span><span>${e.name}</span><span class="v2">${e.present?'🟢':'⚪'}</span></div>`).join('')}</div>`);
   } else if(kind==='proc'){
     bpShowProcs();
   } else if(kind==='tianji'){
@@ -3302,7 +3006,7 @@ function bpShowLayer(lay){
   let b='';
   if(lay==='src'){
     const sources=g.sources||[];
-    const bad=sources.filter(s=>s.ok===false), stale=sources.filter(s=>s.minutes!=null&&s.minutes>60);
+    const bad=sources.filter(s=>s.ok===false), stale=sources.filter(s=>s.minutes!=null&&s.minutes>(s.sla_min||60));
     b=`<div class="bp-kv2"><div>节点 <b>${sources.length}</b></div><div>失败 <b style="color:${bad.length?'#c06a5e':'#5f9e7a'}">${bad.length}</b></div><div>滞后 <b>${stale.length}</b></div><div>健康率 <b>${sources.length?Math.round(sources.filter(s=>s.ok).length/sources.length*100):0}%</b></div></div>`;
   } else if(lay==='sched'){
     b=`<div class="b">cron 定时采集 · SQLite WAL 模式 · 各源按自身节奏入库（5min~24h）<br>价格/合约/清算/共识等高频表 5~10min 一更，宏观/新闻低频</div>`;
@@ -3325,7 +3029,7 @@ function bpShowConn(group){
 function bpShowSource(src){
   if(!bpGraphData) return;
   const n=(bpGraphData.graph.sources||[]).find(s=>s.source===src); if(!n) return;
-  const c=bpColor(n.ok,n.minutes);
+  const c=bpColor(n.ok,n.minutes,n.sla_min);
   const dots=(n.history||[]).slice(0,16).map(h=>`<i style="background:${h.ok?'#5f9e7a':'#c06a5e'}" title="${h.ms}ms"></i>`).join('');
   bpOpenModal(`<div class="bp-modal-t">📡 ${esc(n.source)} <span style="font-size:11px;color:var(--text3);font-weight:400">${esc(n.group)}</span><button class="bp-modal-x" onclick="this.closest('.bp-modal-ov').remove()">✕</button></div>
     <div class="bp-kv2">
@@ -3364,22 +3068,24 @@ function bpShowProc(name){
   bpOpenModal(`<div class="bp-modal-t">🖥 ${esc(p.name)}<button class="bp-modal-x" onclick="this.closest('.bp-modal-ov').remove()">✕</button></div>
   <div class="bp-kv2">
     <div>PID <b>${p.pid||'—'}</b></div>
-    <div>状态 <b>${p.status==='running'?'🟢 运行中':'🔴 '+(p.status||'停止')}</b></div>
+    <div>状态 <b>${p.status==='running'?'🟢 运行中':'🔴 '+(p.status||'停止')}${p.status_raw&&p.status_raw!==p.status?' ('+esc(p.status_raw)+')':''}</b></div>
     <div>CPU <b style="color:${cpuC}">${p.cpu||0}%</b></div>
     <div>内存 <b>${p.mem_mb||0}MB</b></div>
-    <div>重启 <b>${p.restarts||0} 次</b></div>
+    <div>重启 <b>${p.restarts||0} 次</b>${p.unstable_restarts?` · 不稳定 <b>${p.unstable_restarts}</b>`:''}</div>
     <div>运行时长 <b>${upH}</b></div>
   </div>`);
 }
 function bpShowProcs(){
   if(!bpGraphData) return;
-  const procs=(bpGraphData.processes||[]).filter(p=>p.status==='running');
-  if(!procs.length){ bpOpenModal(`<div class="bp-modal-t">💻 运行进程<button class="bp-modal-x" onclick="this.closest('.bp-modal-ov').remove()">✕</button></div><div class="b">暂无运行进程</div>`); return; }
+  const procs=(bpGraphData.processes||[]).slice().sort((a,b)=>(a.status==='running'?0:1)-(b.status==='running'?0:1));
+  if(!procs.length){ bpOpenModal(`<div class="bp-modal-t">💻 进程<button class="bp-modal-x" onclick="this.closest('.bp-modal-ov').remove()">✕</button></div><div class="b">无法读取进程状态</div>`); return; }
   const rows=procs.map(p=>{
-    const cpuC=p.cpu>80?'#c06a5e':p.cpu>50?'#e0b36a':'#5f9e7a';
-    return `<tr><td><span class="dot ${p.status==='running'?'g':'r'}"></span>${esc(p.name)}</td><td class="num">${p.pid||'—'}</td><td class="num" style="color:${cpuC}">${p.cpu||0}%</td><td class="num">${p.mem_mb||0}MB</td><td class="num">${p.restarts||0}</td><td class="num">${p.uptime_sec?fmtDur(p.uptime_sec):'—'}</td></tr>`;
+    const bad=p.status!=='running';
+    const cpuC=bad?'#c06a5e':p.cpu>80?'#c06a5e':p.cpu>50?'#e0b36a':'#5f9e7a';
+    return `<tr><td><span class="dot ${bad?'r':'g'}"></span>${esc(p.name)}${p.version?' <span style="color:var(--text3)">v'+esc(p.version)+'</span>':''}</td><td class="num">${p.pid||'—'}</td><td class="num" style="color:${cpuC}">${p.cpu||0}%</td><td class="num">${p.mem_mb||0}MB</td><td class="num">${p.restarts||0}</td><td class="num">${p.uptime_sec?fmtDur(p.uptime_sec):'—'}</td></tr>`;
   }).join('');
-  bpOpenModal(`<div class="bp-modal-t">💻 ${T('运行进程','Processes')} <span class="bp-tag">${procs.length} 个</span><button class="bp-modal-x" onclick="this.closest('.bp-modal-ov').remove()">✕</button></div>
+  const onlineN=procs.filter(p=>p.status==='running').length;
+  bpOpenModal(`<div class="bp-modal-t">💻 ${T('运行进程','Processes')} <span class="bp-tag">${onlineN}/${procs.length} 在线</span><button class="bp-modal-x" onclick="this.closest('.bp-modal-ov').remove()">✕</button></div>
   <div style="overflow-x:auto"><table class="bp-proc-tbl"><thead><tr><th>名称</th><th>PID</th><th>CPU</th><th>内存</th><th>重启</th><th>运行时长</th></tr></thead><tbody>${rows}</tbody></table></div>`);
 }
 
@@ -3427,6 +3133,18 @@ PANELS.admin=async function(){
     <span><span class="dot ${h.ok?'g':'r'}"></span>${esc(h.source)}</span>
     <span class="data-ts">${h.ms}ms · ${fmtTs(h.ts)}${h.detail?' · '+esc(String(h.detail).slice(0,60)):''}</span></div>`).join('');
   const jobs=['gate-prices','futures-markets','lsr-trader','lsr-whale','funding-arb','consensus','fear-greed','openclue','daily-verdict'];
+  // 进程概览：异常优先排序，再按累计重启降序
+  const procAll=(sys.pm2||[]).slice();
+  const procSt={running:'运行中',stopped:'已停止',errored:'错误',launching:'启动中',stopping:'停止中',unknown:'未知'};
+  const procOn=procAll.filter(p=>p.status==='running').length;
+  const procBad=procAll.length-procOn;
+  const procRestarts=procAll.reduce((a,p)=>a+(p.restarts||0),0);
+  const procUnstable=procAll.reduce((a,p)=>a+(p.unstable_restarts||0),0);
+  const procList=procAll.sort((a,b)=>{
+    const ab=a.status==='running'?0:1, bb=b.status==='running'?0:1;
+    if(ab!==bb)return ab-bb;
+    return (b.restarts||0)-(a.restarts||0) || String(a.name).localeCompare(String(b.name));
+  });
   main.innerHTML=`
   <div class="card">
     <div class="card-title">👥 ${T('访问统计','Access')}
@@ -3475,21 +3193,33 @@ PANELS.admin=async function(){
       <div class="bar-track"><div class="bar-fill ${barClass(sys.disk.used_pct)}" style="width:${sys.disk.used_pct}%"></div></div>
       <span class="bar-label">${(sys.disk.used_bytes/1073741824).toFixed(1)}G / ${(sys.disk.total_bytes/1073741824).toFixed(1)}G (${sys.disk.used_pct}%)</span>
     </div>
-    <div class="card-title" style="margin-top:12px;font-size:13px">${T('进程','Processes')}</div>
+    <div class="card-title" style="margin-top:14px;font-size:13px">${T('进程','Processes')}</div>
+    <div class="proc-summary">
+      <span class="ps-item ok">● ${procOn}/${procAll.length} ${T('在线','online')}</span>
+      ${procBad?`<span class="ps-item bad">● ${procBad} ${T('异常','down')}</span>`:`<span class="ps-item ok">${T('全部正常','all healthy')}</span>`}
+      <span class="ps-item">↺ ${T('累计重启','total restarts')} <b>${procRestarts}</b></span>
+      ${procUnstable?`<span class="ps-item bad">${T('不稳定重启','unstable')} <b>${procUnstable}</b></span>`:''}
+      <span class="ps-item" style="margin-left:auto">${T('异常优先排列','problems first')}</span>
+    </div>
     <div class="proc-grid">
-      ${(sys.pm2||[]).map(p => {
-        const cpuPct = Math.min(p.cpu,100);
-        const memMb = (p.mem_bytes/1048576).toFixed(0);
-        return `<div class="proc-card">
-          <div class="proc-name"><span class="dot ${p.status==='running'?'g':'r'}"></span>${esc(p.name)}</div>
+      ${procList.map(p => {
+        const bad = p.status!=='running';
+        const cpuPct = Math.min(Number(p.cpu)||0,100);
+        const memMb = Math.round((p.mem_bytes||0)/1048576);
+        return `<div class="proc-card ${bad?'proc-bad':''}">
+          <div class="proc-name"><span class="dot ${bad?'r':'g'}"></span>${esc(p.name)}
+            <span class="proc-pill ${bad?'bad':'ok'}">${procSt[p.status]||esc(p.status||'unknown')}</span>
+            ${p.version?`<span class="proc-ver">v${esc(p.version)}</span>`:''}
+          </div>
           <div class="proc-stat">
-            <span>PID <b>${p.pid}</b></span>
-            <span>CPU <div class="bar-track" style="display:inline-flex;width:50px;height:6px;vertical-align:middle"><div class="bar-fill ${barClass(cpuPct)}" style="width:${cpuPct}%"></div></div> <b>${p.cpu}%</b></span>
+            <span>PID <b>${p.pid||'—'}</b></span>
+            <span>CPU <div class="bar-track" style="display:inline-flex;width:50px;height:6px;vertical-align:middle"><div class="bar-fill ${barClass(cpuPct)}" style="width:${cpuPct}%"></div></div> <b>${p.cpu||0}%</b></span>
             <span>MEM <b>${memMb}MB</b></span>
-            <span>⏱ ${fmtDur(Math.floor(p.uptime_ms/1000))}</span>
+            <span title="${T('本次运行时长','current uptime')}">⏱ ${p.uptime_ms?fmtDur(Math.floor(p.uptime_ms/1000)):'—'}</span>
+            <span title="${T('pm2 累计重启次数（含部署重启）','pm2 restarts incl. deploys')}">↺ <b>${p.restarts||0}</b></span>
           </div>
         </div>`;
-      }).join('')}
+      }).join('')||`<div class="empty">${T('无法读取进程状态','process state unavailable')}</div>`}
     </div>
     ${sys.top_cpu&&sys.top_cpu.length ?
       `<div class="card-title" style="margin-top:12px;font-size:13px">${T('活跃进程 Top5','Top 5 by CPU')}</div>
@@ -3516,9 +3246,9 @@ PANELS.admin=async function(){
   </div>
   <div style="grid-column:1/-1">
     <div class="card">
-      <div class="card-title">🏗️ ${T('系统蓝图 · William Cloud 云端架构','Blueprint · William Cloud')}</div>
+      <div class="card-title">🏗️ ${T('系统蓝图 · 生产架构','Blueprint · Production')}</div>
       <div class="blueprint" id="bpRoot"><div class="empty">${T('加载系统蓝图…','Loading blueprint…')}</div></div>
-      <div class="data-ts" style="margin-top:10px">WILLIAM QUANT BOARD W1 v5.0.0 · 自 2026-07 持续迭代 · 全球宏观数据接入 2026-08-14 · 全部数据仅供研究</div>
+      <div class="data-ts" style="margin-top:10px">WILLIAM QUANT BOARD W1 v5.2.0 · 自 2026-07 持续迭代 · 全球宏观数据接入 2026-08-14 · 全部数据仅供研究</div>
     </div>
   </div>
 `;
@@ -3809,43 +3539,6 @@ PANELS.today=async function(){
   const calc=$('#todayRiskCalc'); if(calc) calc.onclick=async function(){const v=($('#todayAccount').value||'').trim();const r=await api('/api/today?accountSize='+encodeURIComponent(v));if(r&&r.ok&&r.risk_budget){const x=r.risk_budget;$('#todayRiskBox').innerHTML=rsGrid([rsCard('账户',x.account_size+' U','1% 风险 = '+x.max_loss+' U'),rsCard('止损距离',x.stop_pct==null?'—':x.stop_pct+'%','ATR '+(x.atr==null?'—':x.atr)),rsCard('名义仓位',x.position_size==null?'—':x.position_size+' U','按 1% 风险/止损距离'),rsCard('BTC-ETH 20d 相关',x.corr_btc_eth==null?'—':x.corr_btc_eth,'组合集中度参考')]);}};
   const askBtn=$('#todayAskBtn'); if(askBtn) askBtn.onclick=async function(){const q=($('#todayAsk').value||'').trim();if(!q)return;const r=await api('/api/today/ask?q='+encodeURIComponent(q));$('#todayAnswer').textContent=(r&&r.ok)?r.answer:((r&&r.error==='login_required')?'会员专属问答，请先登录。':'暂时无法回答');};
   const rv=$('#todayReviewBtn'); if(rv) rv.onclick=async function(){const date=$('#todayReviewDate').value;const r=await api('/api/today/review?date='+encodeURIComponent(date));const out=$('#todayReviewOut');if(!r||!r.ok){out.textContent='复盘数据不足：'+((r&&r.error)||'');return}out.innerHTML='当日 BTC '+r.day.open+' → '+r.day.close+'（'+r.day.ret_pct+'%），快照 '+esc(r.snapshot.bias)+'，判定 '+(r.hit?'✅ 命中':'❌ 未命中');};
-};
-
-PANELS['market-map']=async function(){
-  startTabTimer('market-map',PANELS['market-map']);
-  const main=$('#main');
-  main.innerHTML='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div class="rs-title" style="font-size:20px">🗺️ 市场地图</div><div class="rs-sub">颜色=24h 涨跌（红涨绿跌）· 点击进入 8 币立场</div></div><button class="btn secondary" id="mmRefresh">⟳ 刷新</button></div><div id="mmBody" style="margin-top:14px">加载中…</div></div>';
-  $('#mmRefresh').onclick=function(){PANELS['market-map']()};
-  const d=await api('/api/coins'); const coins=(d&&d.coins)||[];
-  if(!coins.length){$('#mmBody').innerHTML='<div class="rs-sub">暂无数据</div>';return}
-  $('#mmBody').innerHTML='<div class="mm-grid">'+coins.map(function(c){
-    const chg=Number(c.change_24h||0); const col=chg>=0?'#c0392b':'#2e7d5b';
-    return '<div class="mm-cell" data-sym="'+esc(c.symbol)+'"><div class="mm-sym">'+esc(c.symbol)+'</div><div class="mm-px">$'+Number(c.price||0).toLocaleString('en-US',{maximumFractionDigits:2})+'</div><div class="mm-chg" style="color:'+col+'">'+(chg>=0?'+':'')+chg.toFixed(2)+'%</div></div>';
-  }).join('')+'</div>';
-  $$('#mmBody .mm-cell').forEach(function(el){el.onclick=function(){switchTab('coins')}});
-};
-
-PANELS.events=async function(){
-  startTabTimer('events',PANELS.events);
-  const main=$('#main');
-  main.innerHTML='<div class="card"><div class="rs-title" style="font-size:20px">📅 事件日历</div><div class="rs-sub">宏观事件 + 最新消息面</div><div id="evBody" style="margin-top:12px">加载中…</div></div>';
-  const [cal,news]=await Promise.all([api('/api/eco-calendar'),api('/api/news?limit=20')]);
-  const future=(cal&&cal.future)||[];
-  const items=(news&&(news.news||news.items))||[];
-  const evHtml=future.length?future.slice(0,40).map(function(e){return '<div class="today-row"><span class="today-time">'+esc(e.date||'')+' '+esc(e.time||'')+'</span><span>'+esc(e.title_zh||e.title||'')+'</span><span class="today-impact '+esc(e.impact||'')+'">'+esc(e.impact||'')+'</span></div>'}).join(''):'<div class="rs-sub">暂无事件</div>';
-  const newsHtml=items.length?items.slice(0,20).map(function(n){return '<div class="today-row"><span class="today-time">'+new Date(Number(n.ts||0)*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+'</span><span><a href="'+esc(n.url||'#')+'" target="_blank" style="color:inherit">'+esc(n.title||'')+'</a></span><span class="rs-sub">'+esc(n.source||'')+'</span></div>'}).join(''):'<div class="rs-sub">暂无新闻</div>';
-  $('#evBody').innerHTML='<div class="rs-title">未来事件</div><div class="today-list">'+evHtml+'</div><div class="rs-title" style="margin-top:18px">最新消息</div><div class="today-list">'+newsHtml+'</div>';
-};
-
-PANELS['cross-asset']=async function(){
-  startTabTimer('cross-asset',PANELS['cross-asset']);
-  const main=$('#main');
-  const d=await api('/api/research/cross-asset');
-  if(!d||!d.ok){main.innerHTML='<div class="card">'+(d&&d.__needLogin?'请先登录会员':'数据不足')+'</div>';return}
-  main.innerHTML='<div class="card"><div class="rs-title" style="font-size:20px">🌐 跨资产轮动</div><div class="rs-sub">风险偏好 · 广度 · BTC 相关性</div>'
-    +'<div class="rs-grid" style="margin-top:14px">'+rsCard('风险偏好',String(d.risk_on_score),'0 防守 / 100 进攻')+rsCard('5 日广度',d.breadth_5d_pct+'%','风险资产上涨占比')+rsCard('防御资产',d.defensives_5d_avg+'%','黄金/白银/波动率 5 日均值')+'</div>'
-    +'<div class="rs-title">5 日领涨</div>'+rsTable(['标的','类别','1 日','5 日','20 日','BTC 相关'],(d.top_5d||[]).map(function(x){return [esc(x.name),esc(x.cls),x.ret_1d==null?'—':x.ret_1d.toFixed(2)+'%',x.ret_5d==null?'—':x.ret_5d.toFixed(2)+'%',x.ret_20d==null?'—':x.ret_20d.toFixed(2)+'%',x.corr_btc_20d==null?'—':x.corr_btc_20d]}))
-    +'<div class="rs-title" style="margin-top:16px">5 日领跌</div>'+rsTable(['标的','类别','1 日','5 日','20 日','BTC 相关'],(d.bottom_5d||[]).map(function(x){return [esc(x.name),esc(x.cls),x.ret_1d==null?'—':x.ret_1d.toFixed(2)+'%',x.ret_5d==null?'—':x.ret_5d.toFixed(2)+'%',x.ret_20d==null?'—':x.ret_20d.toFixed(2)+'%',x.corr_btc_20d==null?'—':x.corr_btc_20d]}))+'</div>';
 };
 
 PANELS.watchlist=async function(){
