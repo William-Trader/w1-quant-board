@@ -24,3 +24,8 @@ backups/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+
+# 运行时空壳 DB 与 Python 缓存（不入库）
+w1.db
+__pycache__/
+*.pyc

@@ -156,7 +156,10 @@
       var now=Date.now(); var next=arr.map(function(e){var t=new Date((e.date||'')+'T'+(e.time||'00:00')+':00+08:00').getTime();return {e:e,t:t}}).filter(function(x){return x.t>now}).sort(function(a,b){return a.t-b.t})[0];
       $('#eventStats').innerHTML='<div class="intel-stat"><b>' + arr.length + '</b><span>事件</span></div><div class="intel-stat"><b style="color:var(--up)">' + high + '</b><span>高影响</span></div><div class="intel-stat"><b>' + (next?esc(next.e.time||'—'):'—') + '</b><span>下一个</span></div>';
       $('#intelEvCount').textContent=arr.length+' 条';
-      if(!arr.length){$('#intelEvBody').innerHTML='<div class="intel-empty">没有符合条件的事件</div>';return;}
+      if(!arr.length){
+        var note=(data.future_status==='unavailable'&&data.future_note)?'<div class="intel-empty" style="color:var(--yellow)">'+esc(data.future_note)+'</div>':'';
+        $('#intelEvBody').innerHTML=note+'<div class="intel-empty">没有符合条件的事件</div>';return;
+      }
       var groups={}; arr.forEach(function(e){var k=e.date||'未知';(groups[k]=groups[k]||[]).push(e);});
       $('#intelEvBody').innerHTML=Object.keys(groups).sort().map(function(k){
         return '<div class="rs-title" style="margin-top:14px">'+esc(k)+'</div><div class="intel-card-grid">'+groups[k].map(function(e){

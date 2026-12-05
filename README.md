@@ -102,7 +102,7 @@ W1 把分散的 crypto 市场数据整理成一套可读、可查、可告警的
 | 逐日回放 | 5m K线 + 新闻 + 因子快照 | 回看某日行情与事件，不含策略信号 |
 | 市场风险 | BTC 日线 | 回撤、VaR95/CVaR95、年化波动、Sharpe |
 
-**回测框架**：`lib/backtest.js`、`lib/backtest_wsl.js`、`lib/indicators.js` 与相关脚本保留，用于研究；不包含上线策略，也不产生交易指令。
+**回测框架**：`lib/backtest.js`、`lib/indicators.js` 与保留脚本用于研究（原 `lib/backtest_wsl.js` 及一批一次性研究脚本已于 2026-12-05 归档到 `backups/code-archives-20261205-deadcode/`）；不包含上线策略，也不产生交易指令。
 
 **样本限制**：另类数据（费率/LSR/清算/跨资产）只有 2–7.5 个月，不能冒充长周期结论；所有页面都标注数据窗口。
 
@@ -259,9 +259,11 @@ Coinglass 返回的 `ratio` 不是「人数多空」，而是**持仓名义价�
 ```bash
 cd /home/ubuntu/w1-board
 node scripts/tianji_backtest.js --ui                 # 生成 data/tianji_bt_latest.json
-node scripts/tianji_permutation.js --n 5000          # 置换检验 + Bootstrap
-node scripts/tianji_deflated_sharpe.js --trials 12   # Deflated Sharpe
-node scripts/tianji_walkforward.js --from 2026-03-08 --to 2026-08-31
+# 注：以下三个统计检验脚本已于 2026-12-05 归档（无引用），如要复现请从
+# backups/code-archives-20261205-deadcode/scripts/ 取回：
+# node scripts/tianji_permutation.js --n 5000        # 置换检验 + Bootstrap
+# node scripts/tianji_deflated_sharpe.js --trials 12 # Deflated Sharpe
+# node scripts/tianji_walkforward.js --from ... --to ...
 ```
 
 ### 5A.5 两个 Coinglass 源的职责分离与选源（2026-10-31）
@@ -481,7 +483,7 @@ Retained for analysis; no live strategy is exposed. The Research tab includes:
 | Daily Replay | 5m candles + news + factor snapshots | Replay a day's market and events; no strategy signals |
 | Market Risk | BTC daily | Drawdown, VaR95/CVaR95, annualized volatility, Sharpe |
 
-**Backtest framework**: `lib/backtest.js`, `lib/backtest_wsl.js`, `lib/indicators.js` and related scripts are retained for research; they contain no deployed strategy and produce no trading instructions.
+**Backtest framework**: `lib/backtest.js`, `lib/indicators.js` and retained scripts are for research (former `lib/backtest_wsl.js` and one-off research scripts archived to `backups/code-archives-20261205-deadcode/` on 2026-12-05); they contain no deployed strategy and produce no trading instructions.
 
 **Sample limits**: alternative data (funding/LSR/liquidation/cross-asset) covers only 2–7.5 months; it cannot be presented as long-horizon evidence. Every page states its data window.
 
@@ -491,7 +493,7 @@ Retained for analysis; no live strategy is exposed. The Research tab includes:
 - **Price** = volume-weighted Gate spot + Coinglass futures mark, with quality tiers (≤0.3% dev = 1.0, ≤1% = 0.25, >1% = 0), 60% single-source cap, equal weights when any volume is missing, and a single-source fallback when the two venues disagree by >1% (`data_warn`). 24h live check: BTC mean absolute deviation 0.0193% (p95 0.0457%, max 0.0903%); ETH 0.0543% (p95 0.0899%).
 - **Long/short ratio has three denominators**: notional (`long_notional/short_notional`), account (`long_traders/short_traders`), whale quantity (`whale_long_qty/whale_short_qty`). The vendor `ratio` equals the notional ratio (BTC live: 0.2458 vs recomputed 0.2458, 0.000% mismatch). Scoring uses the OKX 4h **account** ratio with its calibrated 1.6/0.6 thresholds; pushes always label the basis.
 - **LSR 4h study** (BTC, n=20,042): extreme short crowding (≤p5) delivered +0.321% mean 4h return (t=10.96, win 63.7%); extreme long crowding (≥p95) delivered +0.019% (t=0.62). Asymmetric — LSR is crowding context, not a standalone signal.
-- **Backtest honesty**: latest run has 9 trades (6W/3L, +256.41U, PF 12.10, max DD 2.22%). Sign-permutation p(win rate)=0.2604 (not significant), p(PnL)=0.0336, bootstrap win-rate CI [33.3%, 100%], Deflated Sharpe 100% with 12 trials. News history is empty and OKX LSR ends 2026-08-21, so this validates the pipeline, not a durable edge. Sample <30 is explicitly not treated as proof.
+- **Backtest honesty**: latest run has 9 trades (6W/3L, +256.41U, PF 12.10, max DD 2.22%). Sign-permutation p(win rate)=0.2604 (not significant), p(PnL)=0.0336, bootstrap win-rate CI [33.3%, 100%], Deflated Sharpe 100% with 12 trials. News history is empty and OKX LSR ends 2026-08-21, so this validates the pipeline, not a durable edge. Sample <30 is explicitly not treated as proof. Statistical-test scripts were archived on 2026-12-05; results above are historical records.
 
 
 ## 6. Membership & Permissions

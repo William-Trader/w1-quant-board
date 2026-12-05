@@ -1,4 +1,5 @@
 'use strict';
+const _IND = require('../lib/indicators');
 // ═══════════════════════════════════════════════════════════
 // TIANJI 五维回测引擎 v3 (2026-08-21) —— 专业自定义回测
 // 同口径移植实盘 lib/tianji.js（CFG/门控/仓位/结算全部对齐），历史重建口径：
@@ -280,7 +281,7 @@ function nearestMap(map, tMs) {
 }
 
 // ═════ 指标 ═════
-function smaArr(arr, n) { if (arr.length < n) return null; let s = 0; for (let i = arr.length - n; i < arr.length; i++) s += arr[i]; return s / n; }
+const smaArr = _IND.smaLast;   // 2026-12-05 收敛（语义=最后 n 根均值，故映射到 smaLast）
 function atrPctOf(bars, n = 14) {
   if (bars.length < n + 1) return 0.5;
   let s = 0;

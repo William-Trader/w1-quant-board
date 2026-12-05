@@ -1,4 +1,10 @@
 'use strict';
+const _IND = require('../lib/indicators');
+const emaArr = _IND.emaArr;   // 2026-12-05 收敛至 lib/indicators.js
+const rsiArr = _IND.rsiArr;   // 2026-12-05 收敛至 lib/indicators.js
+const atrArr = _IND.atrArr;   // 2026-12-05 收敛至 lib/indicators.js
+const adxArr = _IND.adxArr;   // 2026-12-05 收敛至 lib/indicators.js
+const pctileRank = _IND.pctileRank;   // 2026-12-05 收敛至 lib/indicators.js
 // ============================================================
 // α1 v2 破浪·布林双模 中高频引擎（实验版 2026-08-12）
 // 设计：激进中高频 + 保证胜率 + 不扛单
@@ -59,40 +65,6 @@ for (let i = 19; i < m15.length; i++) {
 }
 
 // ---------- 指标工具 ----------
-function emaArr(arr, n) { const k = 2 / (n + 1); const out = [arr[0]]; for (let i = 1; i < arr.length; i++) out.push(arr[i] * k + out[i - 1] * (1 - k)); return out; }
-function rsiArr(closes, n = 14) {
-  const out = new Array(closes.length).fill(50); let g = 0, l = 0;
-  for (let i = 1; i < closes.length; i++) {
-    const d = closes[i] - closes[i - 1];
-    g = g * (n - 1) / n + (d > 0 ? d : 0); l = l * (n - 1) / n + (d < 0 ? -d : 0);
-    if (i >= n) { const rs = l === 0 ? 100 : g / l; out[i] = 100 - 100 / (1 + rs); }
-  }
-  return out;
-}
-function atrArr(bars, n = 14) {
-  const out = new Array(bars.length).fill(0);
-  for (let i = 1; i < bars.length; i++) {
-    const tr = Math.max(bars[i].h - bars[i].l, Math.abs(bars[i].h - bars[i - 1].c), Math.abs(bars[i].l - bars[i - 1].c));
-    out[i] = i === 1 ? tr : (out[i - 1] * (n - 1) + tr) / n;
-  }
-  return out;
-}
-function adxArr(bars, n = 14) {
-  const out = new Array(bars.length).fill(0); let pDM = 0, mDM = 0, trSum = 0;
-  for (let i = 1; i < bars.length; i++) {
-    const up = bars[i].h - bars[i - 1].h, dn = bars[i - 1].l - bars[i].l;
-    const pDm = up > dn && up > 0 ? up : 0, mDm = dn > up && dn > 0 ? dn : 0;
-    const tr = Math.max(bars[i].h - bars[i].l, Math.abs(bars[i].h - bars[i - 1].c), Math.abs(bars[i].l - bars[i - 1].c));
-    if (i <= n) { pDM += pDm; mDM += mDm; trSum += tr; if (i < n) continue; }
-    else { pDM = pDM - pDM / n + pDm; mDM = mDM - mDM / n + mDm; trSum = trSum - trSum / n + tr; }
-    const pdi = 100 * pDM / (trSum || 1), mdi = 100 * mDM / (trSum || 1);
-    const dx = 100 * Math.abs(pdi - mdi) / ((pdi + mdi) || 1);
-    out[i] = i === n ? dx : (out[i - 1] * (n - 1) + dx) / n;
-  }
-  return out;
-}
-function pctileRank(arr, v) { if (!arr.length) return 50; const sorted = [...arr].sort((a, b) => a - b); return sorted.filter(x => x <= v).length / sorted.length * 100; }
-
 // ---------- 1h 指标预计算 ----------
 const hc1 = h1.map(b => b.c);
 const dc = d1.map(b => b.c);

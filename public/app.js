@@ -63,7 +63,7 @@ async function api(path,opts){
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2600)}
 function dataTsHtml(ts,stale){return `<span class="data-ts${stale?' stale':''}">数据 ${fmtTs(ts)}</span>${stale?'<span class="stale-tag">STALE</span>':''}`}
 function clearTimers(){Object.values(state.timers).forEach(clearTimeout);state.timers={}}
-const tabRefresh={overview:120000,coins:300000,sentiment:1800000,flows:300000,markets:60000,liquidation:1800000,'chip-distribution':300000,signals:900000,access:60000,assets:300000,news:60000,lsr:300000,funding:300000,consensus:600000,countdown:60000,messages:60000,monitor:60000,research:120000,today:120000,'market-map':900000,events:300000,'cross-asset':300000,watchlist:300000};
+const tabRefresh={overview:120000,coins:300000,sentiment:1800000,flows:300000,markets:60000,liquidation:1800000,'chip-distribution':300000,signals:900000,access:60000,assets:300000,news:60000,lsr:300000,funding:300000,consensus:600000,countdown:60000,messages:60000,monitor:60000,research:120000,today:120000,'market-map':900000,events:300000,'cross-asset':300000};
 function startTabTimer(id,fn){clearTimeout(state.timers[id+'_t']);state.timers[id+'_t']=setTimeout(()=>{if(state.tab===id)fn();startTabTimer(id,fn)},tabRefresh[id]||120000)}
 
 /* ================= Tab 定义 ================= */
@@ -100,7 +100,7 @@ const TABS=[
   {id:'sentiment',zh:'情绪',en:'Sentiment',pub:true},
   {id:'flows',zh:'资金流',en:'Flows',pub:true},
   {id:'assets',zh:'全球资产',en:'Global',pub:true},
-  {id:'glossary',zh:'概念词典',en:'Glossary',pub:true},
+  {id:'glossary',zh:'知识库',en:'Knowledge Base',pub:true},
   {id:'market-analysis',zh:'市场分析',en:'Market',pub:false},
   {id:'onchain',zh:'链上数据',en:'On-Chain',pub:false},
   {id:'liquidation',zh:'清算数据',en:'Liquidation',pub:false},
@@ -112,10 +112,10 @@ const TABS=[
   {id:'cross-asset',zh:'跨资产',en:'Cross-Asset',pub:false},
   {id:'monitor',zh:'监测',en:'Monitor',pub:false},
   {id:'research',zh:'研究',en:'Research',pub:false},
-  {id:'watchlist',zh:'自选',en:'Watchlist',pub:false},
   {id:'messages',zh:'留言',en:'Messages',pub:true,hide:true},
   {id:'account',zh:'登录/注册',en:'Account',pub:true},
   {id:'admin',zh:'后台',en:'Admin',pub:true,hide:true},
+  {id:'cardkeys',zh:'卡密',en:'Card Keys',pub:true,hide:true},
 ];
 
 const GROUPS=[
@@ -125,8 +125,9 @@ const GROUPS=[
   {id:'intel',zh:'情报',en:'Intel',icon:'📰',subs:['news','events','onchain','cross-asset']},
   {id:'research',zh:'研究',en:'Research',icon:'🔬',subs:['research']},
   {id:'monitor',zh:'监测',en:'Monitor',icon:'🛰️',subs:['monitor']},
-  {id:'my',zh:'我的',en:'My',icon:'👤',subs:['account','watchlist']},
-  {id:'admin',zh:'后台',en:'Admin',icon:'⚙',subs:['admin'],hide:true}
+  {id:'my',zh:'我的',en:'My',icon:'👤',subs:['account']},
+  {id:'admin',zh:'后台',en:'Admin',icon:'⚙',subs:['admin'],hide:true},
+  {id:'cardkeys',zh:'卡密',en:'Card Keys',icon:'🎟',subs:['cardkeys'],hide:true}
 ];
 function tabMeta(id){ return TABS.find(t=>t.id===id); }
 function activeGroup(){ return GROUPS.find(g=>g.subs.includes(state.tab))||GROUPS[0]; }
@@ -134,6 +135,7 @@ function renderNav(){
   const active=activeGroup();
   $('#tabnav').innerHTML=GROUPS.filter(g=>{
     if(g.id==='admin') return !!(state.user&&state.user.is_owner);
+    if(g.id==='cardkeys') return !!(state.user&&state.user.is_card_owner);
     if(g.hide) return false;
     return true; // 保留会员入口可见性：锁定组显示 ◆，点击进入锁卡
   }).map(g=>{
@@ -174,15 +176,27 @@ function lockCardHtml(def,vip){
     <div class="lock-icon">${expired?'⏳':'◆'}</div>
     <div class="lock-title">${T(expired?'会员已到期':'会员专享 · '+def.zh, expired?'Membership Expired':'Members Only')}</div>
     <div class="lock-desc">${expired
-      ? T('您的会员已到期，额度已归零。请联系管理员续费后即可继续访问会员栏目。','Your membership has expired. Please contact admin to renew.')
-      : T('本栏目为审批制会员内容。注册账号并通过管理员审批后即可解锁多空榜单、费率套利、KOL 共识、AI 日报与翻转倒计时。','This section is approval-gated. Register and wait for admin approval.')}</div>
-    ${expired?'':'<button class="btn" id="lockLogin">'+T('登录','Sign in')+'</button>'}
-    ${expired?'':'<button class="btn secondary" id="lockReg">'+T('注册（需管理员审批）','Register (approval required)')+'</button>'}
+      ? T('您的会员已到期。输入卡密即可立即续期；没有卡密请联系管理员。','Expired. Redeem a card key to renew instantly.')
+      : T('注册即送 7 天会员，到期后用卡密续期即可解锁多空榜单、费率套利、KOL 共识、AI 日报与翻转倒计时。','Register for a 7-day trial; redeem card keys to keep access afterwards.')}</div>
+    ${expired?`<div style="margin-top:12px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap">
+        <input id="lockCode" placeholder="${T('卡密 XXXX-XXXX-XXXX-XXXX','card key')}" style="flex:1;min-width:200px;max-width:280px;background:var(--bg1);border:1px solid var(--line2);border-radius:6px;color:var(--text);padding:7px 10px;font-size:12px;text-transform:uppercase">
+        <button class="btn" id="lockRedeem">${T('激活续期','Redeem')}</button></div>
+      <div class="form-msg" id="lockRedeemMsg"></div>`
+      :'<button class="btn" id="lockLogin">'+T('登录','Sign in')+'</button>'}
+    ${expired?'':'<button class="btn secondary" id="lockReg">'+T('注册（送 7 天会员）','Register (7-day trial)')+'</button>'}
   </div>`;
 }
 function bindLockCard(){
-  $('#lockLogin').onclick=()=>switchTab('account');
-  $('#lockReg').onclick=()=>{switchTab('account');setTimeout(()=>{const f=$('#showReg');if(f)f.click()},50)};
+  const lg=$('#lockLogin');if(lg)lg.onclick=()=>switchTab('account');
+  const rg=$('#lockReg');if(rg)rg.onclick=()=>{switchTab('account');setTimeout(()=>{const f=$('#showReg');if(f)f.click()},50)};
+  const rd=$('#lockRedeem');if(rd)rd.onclick=async()=>{
+    const code=($('#lockCode').value||'').trim().toUpperCase();
+    const msg=$('#lockRedeemMsg');msg.className='form-msg';msg.textContent='…';
+    if(!code){msg.className='form-msg err';msg.textContent=T('请输入卡密','enter key');return}
+    const r=await api('/api/member/redeem',{method:'POST',body:JSON.stringify({code})});
+    if(r.ok){msg.className='form-msg ok';msg.textContent=T('✓ 激活成功，'+r.days_added+' 天已到账','✓ +'+r.days_added+' days');setTimeout(()=>location.reload(),900)}
+    else{msg.className='form-msg err';msg.textContent=r.message||r.error||T('激活失败','failed')}
+  };
 }
 
 ;
@@ -526,7 +540,8 @@ PANELS.overview=async function(){startTabTimer('overview',PANELS.overview);
       var dirC=hb.direction?dirMap[hb.direction]:null;
       var dirHtml=dirC?'<span class="hb-dir" style="display:inline-block;background:'+dirC[0]+';color:#fff;font-size:11px;font-weight:800;border-radius:4px;padding:2px 8px;margin-left:8px">'+dirC[1]+' '+esc(hb.direction)+'</span>':'';
       var klHtml=hb.key_levels?'<div class="hb-levels" style="margin-top:6px;font-size:11px;color:var(--amber);font-family:var(--mono)">🎯 '+esc(hb.key_levels)+'</div>':'';
-      heroHtml='<div class="hero-brief">'+engBadge('verdict')+'<div style="color:#d4af37;font-size:12px;font-weight:700;margin-bottom:8px">'+T('今日主要观点：','Daily Key Points:')+'</div><div class="hb-headline">'+headline+dirHtml+'</div><div class="hb-quote">'+quote+'</div>'+klHtml+(pills?'<div class="hb-pills">'+pills+'</div>':'')+(hh?'<div class="hb-history">'+hh+'</div>':'')+'<div class="hb-meta"><span>'+(hb.generated_at?hb.generated_at.slice(0,10):'')+'</span><span>'+T('情绪','Tone')+': '+esc(toneCls)+'</span></div></div>';
+      var usHtml=hb.us_link_zh?'<div class="hb-us" style="margin-top:5px;font-size:11px;color:#6ba3d6;font-family:var(--mono)">🏦 '+esc(hb.us_link_zh)+'</div>':'';
+      heroHtml='<div class="hero-brief">'+engBadge('verdict')+'<div style="color:#d4af37;font-size:12px;font-weight:700;margin-bottom:8px">'+T('今日主要观点：','Daily Key Points:')+'</div><div class="hb-headline">'+headline+dirHtml+'</div><div class="hb-quote">'+quote+'</div>'+klHtml+usHtml+(pills?'<div class="hb-pills">'+pills+'</div>':'')+(hh?'<div class="hb-history">'+hh+'</div>':'')+'<div class="hb-meta"><span>'+(hb.generated_at?hb.generated_at.slice(0,10):'')+'</span><span>'+T('情绪','Tone')+': '+esc(toneCls)+'</span></div></div>';
     }
     var v=d.verdict||{},p=d.posture||{},hist=d.posture_history||[];
     var score=p&&p.score!=null?Number(p.score):0;
@@ -2474,27 +2489,45 @@ PANELS.glossary=async function(){
   const main=$('#main');
   const d=await api('/api/glossary');
   const q=await api('/api/quiz/today').catch(function(){return null});
-  const terms=(d.terms||[]).map((t,i)=>`<div class="g-term" data-i="${i}" title="${esc(t.en)}">
-    <span class="gt-zh">${esc(t.zh)}</span><span class="gt-en">${esc(t.en)}</span><span class="gt-arrow">▼</span>
-  </div>`).join('');
-  main.innerHTML=renderQuizCard(q)+`<div class="card">
-    <div class="card-title">${T('概念词典 · 加密/Web3/金融术语','Glossary · Crypto/Web3/Finance')} <span class="data-ts">${d.count||0} terms</span></div>
-    <div style="font-size:11px;color:var(--text3);margin-bottom:10px">${T('点击词条展开注释','Click a term to expand')}</div>
-    <div class="glossary-grid" id="glossaryGrid">${terms}</div></div>`;
+  const cats=d.cats||{};
   const termsArr=d.terms||[];
-  $$('#glossaryGrid .g-term').forEach(el=>el.onclick=()=>{
-    const i=Number(el.dataset.i);
-    const t=termsArr[i]; if(!t)return;
-    const isOpen=el.classList.contains('open');
-    // 关闭其它已展开的
-    $$('#glossaryGrid .g-term.open').forEach(o=>{o.classList.remove('open');const dd=o.nextElementSibling;if(dd&&dd.classList.contains('g-detail'))dd.remove()});
-    if(isOpen)return;
-    el.classList.add('open');
-    const detail=document.createElement('div');
-    detail.className='g-detail';
-    detail.textContent=state.lang==='zh'?t.desc_zh:t.desc_en;
-    el.insertAdjacentElement('afterend',detail);
-  });
+  let curCat='all', curQ='';
+  function render(){
+    let list=termsArr;
+    if(curCat!=='all')list=list.filter(t=>t.cat===curCat);
+    if(curQ){const k=curQ.toLowerCase();list=list.filter(t=>(t.zh+' '+t.en+' '+t.desc_zh+' '+t.desc_en).toLowerCase().includes(k))}
+    const cnt=$('#glCount'); if(cnt) cnt.textContent=list.length+' / '+termsArr.length;
+    const chips=['all'].concat(Object.keys(cats)).map(k=>{
+      const name=k==='all'?T('全部','All'):(cats[k]||k);
+      return '<button class="btn small'+(curCat===k?'':' secondary')+'" data-cat="'+k+'">'+name+'</button>';
+    }).join('');
+    $('#glChips').innerHTML=chips;
+    $$('#glChips [data-cat]').forEach(b=>b.onclick=()=>{curCat=b.dataset.cat;render()});
+    const rows=list.map(t=>`<div class="g-term" data-i="${termsArr.indexOf(t)}" title="${esc(t.en)}">
+      <span class="gt-cat" style="font-size:9px;color:var(--text3);border:1px solid var(--line);padding:0 5px;border-radius:4px;margin-right:7px;font-family:var(--mono);white-space:nowrap">${esc((cats[t.cat]||t.cat||'').slice(0,5))}</span><span class="gt-zh">${esc(t.zh)}</span><span class="gt-en">${esc(t.en)}</span><span class="gt-arrow">▼</span>
+    </div>`).join('');
+    $('#glossaryGrid').innerHTML=rows||'<div class="empty">没有匹配的词条</div>';
+    $$('#glossaryGrid .g-term').forEach(el=>el.onclick=()=>{
+      const t=termsArr[Number(el.dataset.i)]; if(!t)return;
+      const isOpen=el.classList.contains('open');
+      $$('#glossaryGrid .g-term.open').forEach(o=>{o.classList.remove('open');const dd=o.nextElementSibling;if(dd&&dd.classList.contains('g-detail'))dd.remove()});
+      if(isOpen)return;
+      el.classList.add('open');
+      const detail=document.createElement('div');
+      detail.className='g-detail';
+      detail.textContent=(state.lang==='zh'?t.desc_zh:t.desc_en)+(t.desc_zh&&t.desc_en?'\n'+(state.lang==='zh'?t.desc_en:t.desc_zh):'');
+      el.insertAdjacentElement('afterend',detail);
+    });
+  }
+  main.innerHTML=renderQuizCard(q)+`<div class="card">
+    <div class="card-title">${T('📚 知识库 · 区块链 / DeFi / 交易 / 宏观大全','Knowledge Base · Blockchain/DeFi/Trading/Macro')} <span class="data-ts" id="glCount">${termsArr.length} terms</span></div>
+    <div style="margin-bottom:10px"><input id="glSearch" placeholder="${T('搜索：中文 / 英文 / 释义关键词，如 清算 funding MVRV','search terms…')}" style="width:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:8px;color:var(--text);padding:9px 12px;font-size:13px"></div>
+    <div class="today-links" id="glChips" style="margin-bottom:10px"></div>
+    <div class="glossary-grid" id="glossaryGrid"></div>
+    <div class="rs-sub" style="margin-top:10px">${T('收录 '+termsArr.length+' 条：区块链基础 / 共识与安全 / DeFi·Web3 / 交易与衍生品 / 链上指标 / 宏观与金融 / 风险与合规 / 看板专属。点击词条展开双语释义。','Click a term for bilingual notes.')}</div>
+  </div>`;
+  $('#glSearch').oninput=()=>{curQ=$('#glSearch').value.trim();render()};
+  render();
 };
 
 'use strict';
@@ -2727,26 +2760,60 @@ PANELS.countdown=async function(){startTabTimer('countdown',PANELS.countdown);
 PANELS.account=async function(){
   const main=$('#main');
   if(state.user){
-    main.innerHTML=vipHero(state.user.vip)+`
-    <div class="card form-box">
-      <div class="card-title">${T('我的账户','My Account')}</div>
-      <div class="kv-strip" style="flex-direction:column;gap:8px;align-items:flex-start">
-        <span>${T('用户名','username')} <b>${esc(state.user.username)}</b></span>
-        <span>${T('昵称','nickname')} <b id="nickShow">${esc(state.user.nickname||state.user.username)}</b> <a href="javascript:void 0" id="nickEdit" style="font-size:11px">✏️ ${T('修改','edit')}</a></span>
-        <span id="nickForm" style="display:none;width:100%"><input id="nickInput" maxlength="24" placeholder="${T('输入新昵称，留空恢复用户名','new nickname, empty = username')}" style="background:var(--bg1);border:1px solid var(--line2);border-radius:4px;color:var(--text);padding:4px 8px;font-size:12px;width:220px"> <button class="btn small" id="nickSave">${T('保存','Save')}</button></span>
-        <span>${T('状态','status')} <span class="badge ${state.user.status}">${state.user.status==='approved'?T('已开通','approved'):state.user.status}</span></span>
-        <span>${T('注册时间','registered')} <b>${state.user.created_at?new Date(state.user.created_at).toLocaleString('zh-CN',{hour12:false}):'—'}</b></span>
-        <span>${T('开通时间','approved at')} <b>${state.user.approved_at?new Date(state.user.approved_at).toLocaleString('zh-CN',{hour12:false}):'—'}</b></span>
-        <span>${T('会员等级','Membership')} ${vipBadge(state.user.vip)}</span>
-        <span>${T('剩余天数','Days left')} <b>${state.user.vip&&state.user.vip.days&&isFinite(state.user.vip.days)?state.user.vip.days+' 天':'∞'}</b></span>
-        <span>${T('到期时间','Expires at')} <b>${state.user.vip&&state.user.vip.expires_at?new Date(state.user.vip.expires_at).toLocaleString('zh-CN',{hour12:false}):(state.user.vip&&state.user.vip.permanent?'永久':'—')}</b></span>
+    const v=state.user.vip||{};
+    const srcMap={card:'🎟 卡密',trial:'🎁 注册赠送',legacy:'★ 存量会员',owner:'👑 老板'};
+    const src=state.user.member_source||'legacy';
+    const srcChip=srcMap[src]||srcMap.legacy;
+    const days=(v.days!=null&&isFinite(v.days))?v.days:null;
+    const isOwner=v.level==='owner';
+    const totalRef=src==='trial'?7:90;
+    const pct=(days==null||v.permanent||isOwner)?100:Math.max(0,Math.min(100,days/totalRef*100));
+    const barColor=(v.permanent||isOwner)?'linear-gradient(90deg,var(--accent),var(--accent2))'
+      :(days>30?'linear-gradient(90deg,var(--green),#4de0b8)'
+      :(days>7?'linear-gradient(90deg,var(--yellow),#ffcf70)'
+      :'linear-gradient(90deg,#ff8f5f,var(--red))'));
+    const avatarCh=(state.user.nickname||state.user.username||'W').slice(0,1).toUpperCase();
+    const expTxt=v.expires_at?new Date(v.expires_at).toLocaleString('zh-CN',{hour12:false}):(v.permanent||isOwner?'永久':'—');
+    main.innerHTML=`
+    <div class="acct-hero">
+      <div class="acct-ava">${esc(avatarCh)}</div>
+      <div class="acct-id">
+        <div class="acct-name">${esc(state.user.nickname||state.user.username)}<span class="acct-user">@${esc(state.user.username)}</span></div>
+        <div class="acct-meta"><span class="acct-src">${srcChip}</span>${vipBadge(v)}<span class="acct-since">${T('注册于','since')} ${state.user.created_at?new Date(state.user.created_at).toLocaleDateString('zh-CN'):'—'}</span></div>
+        <div class="acct-bar"><div class="acct-bar-fill" style="width:${pct}%;background:${barColor}"></div></div>
+        <div class="acct-bar-sub">${(v.permanent||isOwner)?T('永久有效','permanent access'):(T('剩余','remaining')+' '+days+' '+T('天','days'))}</div>
       </div>
-      <div class="verdict-block" style="margin:12px 0">${T('会员栏目已解锁：市场分析 / 链上数据 / 清算数据 / 筹码分布 / 实盘信号 / BTC预言机 / 多空LSR / 费率套利 / 消息面。会话 7 天有效，httpOnly cookie 存储。','Member tabs unlocked: Market Analysis / On-Chain / Liquidation / Chip Distribution / Live Signals / BTC Oracle / LSR / Funding / News. Session valid 7 days via httpOnly cookie.')}</div>
-      <button class="btn danger" id="logoutBtn">${T('退出登录','Sign out')}</button>
+      <div class="acct-exp"><div class="acct-exp-num">${(days==null||v.permanent||isOwner)?'∞':days}</div><div class="acct-exp-lab">${T('剩余天数','DAYS LEFT')}</div><div class="acct-exp-date">${expTxt}</div></div>
+    </div>
+    <div class="acct-grid">
+      <div class="card acct-card">
+        <div class="rs-title">${T('会员权益','Membership')}</div>
+        <div class="acct-kv"><span>${T('当前等级','level')}</span><b>${vipBadge(v)}</b></div>
+        <div class="acct-kv"><span>${T('到期时间','expires at')}</span><b>${expTxt}</b></div>
+        <div class="acct-kv"><span>${T('会员来源','source')}</span><b>${srcChip}</b></div>
+        <div class="acct-kv"><span>${T('会员栏目','member tabs')}</span><b style="font-weight:400;font-size:11px">${T('市场分析 / 链上 / 清算 / 筹码 / 信号 / 预言机 / LSR / 费率 / 消息面','all member tabs')}</b></div>
+      </div>
+      ${(!(v.permanent||isOwner))?`
+      <div class="card acct-card acct-redeem">
+        <div class="rs-title">${T('🎟 卡密激活 / 续期','Redeem card key')}</div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <input id="redeemCode" class="acct-code" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="19" autocomplete="off">
+          <button class="btn acct-btn" id="redeemBtn">${T('激活','Redeem')}</button>
+        </div>
+        <div class="form-msg" id="redeemMsg"></div>
+        <div class="rs-sub" style="margin-top:8px">${T('16 位卡密，横杠可省略；兑换后有效期自动顺延。卡密请联系管理员获取。','16-char key, dashes optional. Contact admin to get one.')}</div>
+      </div>`
+      :`<div class="card acct-card"><div class="rs-title">${T('♾ 长期权益','Permanent access')}</div><div class="rs-sub">${T('该账号为长期/老板权限，无需卡密。','Permanent access; no keys needed.')}</div></div>`}
+    </div>
+    <div class="card acct-card" style="margin-top:12px">
+      <div class="rs-title">${T('账号设置','Account settings')}</div>
+      <div class="acct-kv"><span>${T('昵称','nickname')}</span><b id="nickShow">${esc(state.user.nickname||state.user.username)}</b>
+        <a href="javascript:void 0" id="nickEdit" style="font-size:11px">✏️ ${T('修改','edit')}</a></div>
+      <span id="nickForm" style="display:none;width:100%;margin-top:6px"><input id="nickInput" maxlength="24" placeholder="${T('输入新昵称，留空恢复用户名','new nickname')}" class="acct-code" style="text-transform:none;max-width:240px"> <button class="btn small" id="nickSave">${T('保存','Save')}</button></span>
+      <div style="margin-top:14px"><button class="btn danger" id="logoutBtn">${T('退出登录','Sign out')}</button></div>
     </div>`;
     $('#logoutBtn').onclick=async()=>{await api('/api/auth/logout',{method:'POST',body:'{}'});state.user=null;refreshUserChip();toast(T('已退出','Signed out'));switchTab('account')};
-    // 昵称修改
-    $('#nickEdit').onclick=()=>{$('#nickForm').style.display='inline';$('#nickInput').value=state.user.nickname||'';$('#nickInput').focus()};
+    $('#nickEdit').onclick=()=>{$('#nickForm').style.display='inline-flex';$('#nickInput').value=state.user.nickname||'';$('#nickInput').focus()};
     $('#nickSave').onclick=async()=>{
       const nick=$('#nickInput').value.trim();
       if(nick && !/^[A-Za-z0-9_\-一-龥]{2,24}$/.test(nick)){toast(T('昵称需 2-24 位','Nickname 2-24 chars'));return}
@@ -2754,6 +2821,26 @@ PANELS.account=async function(){
       if(r.ok){state.user.nickname=nick||null;$('#nickShow').textContent=nick||state.user.username;$('#nickForm').style.display='none';toast(T('已保存','Saved'))}
       else toast(r.error||T('保存失败','Failed'));
     };
+    const rb=$('#redeemBtn');if(rb)rb.onclick=async()=>{
+      const code=($('#redeemCode').value||'').trim().toUpperCase();
+      const msg=$('#redeemMsg');msg.className='form-msg';msg.textContent='…';
+      if(!code){msg.className='form-msg err';msg.textContent=T('请输入卡密','enter key');return}
+      const r=await api('/api/member/redeem',{method:'POST',body:JSON.stringify({code})});
+      if(r.ok){msg.className='form-msg ok';msg.textContent=T('✓ 激活成功，'+r.days_added+' 天已到账','✓ +'+r.days_added+' days');
+        try{const me=await api('/api/auth/me');if(me.ok&&me.user){state.user=me.user;refreshUserChip()}}catch(e){}
+        setTimeout(()=>{PANELS.account()},900);
+      }
+      else{msg.className='form-msg err';msg.textContent=r.message||r.error||T('激活失败','failed')}
+    };
+    // 拉取会员来源/到期（vipOf 不带 expires_at，用 membership 接口补）
+    try{
+      if(v.permanent||isOwner) return;   // 老板/永久账号已经是 ∞，不再拉取到期时间
+      const ms=await api('/api/member/membership');
+      if(ms&&ms.ok){
+        if(ms.expires_at){const el=$('.acct-exp-date');if(el)el.textContent=new Date(ms.expires_at).toLocaleString('zh-CN',{hour12:false})}
+        if(ms.member_source){const sc=$('.acct-src');if(sc)sc.textContent=srcMap[ms.member_source]||srcMap.legacy}
+      }
+    }catch(e){}
     return;
   }
   main.innerHTML=`<div class="card form-box">
@@ -2763,7 +2850,7 @@ PANELS.account=async function(){
       <div class="field"><label>${T('密码','Password')}</label><input id="liPass" type="password" autocomplete="current-password"></div>
       <div class="form-msg" id="liMsg"></div>
       <button class="btn" style="width:100%" id="liBtn">${T('登录','Sign in')}</button>
-      <div class="form-switch">${T('还没有账号？','No account?')} <a href="javascript:void 0" id="showReg">${T('注册（需管理员审批）','Register')}</a></div>
+      <div class="form-switch">${T('还没有账号？','No account?')} <a href="javascript:void 0" id="showReg">${T('注册（送 7 天会员）','Register (7-day trial)')}</a></div>
     </div>
     <div id="regForm" style="display:none">
       <div class="field"><label>${T('用户名（2-24位）','Username (2-24)')}</label><input id="rgUser" autocomplete="username"></div>
@@ -2782,7 +2869,7 @@ PANELS.account=async function(){
     liMsg.className='form-msg';liMsg.textContent='…';
     const r=await api('/api/auth/login',{method:'POST',body:JSON.stringify({username:$('#liUser').value,password:$('#liPass').value})});
     if(r.ok){state.user=r.user;refreshUserChip();toast(T('登录成功','Welcome'));
-      if(r.user&&(r.user.username==='13665437670'||r.user.is_owner))state.admin=true;
+      if(r.user&&(r.user.is_card_owner||r.user.is_owner))state.admin=true;
       renderNav();
       switchTab(r.user&&r.user.is_owner?'admin':'overview')}
     else{liMsg.className='form-msg err';liMsg.textContent=r.message||r.error||T('登录失败','failed')}
@@ -2792,7 +2879,7 @@ PANELS.account=async function(){
     if($('#rgPass').value!==$('#rgPass2').value){rgMsg.className='form-msg err';rgMsg.textContent=T('两次密码不一致','passwords differ');return}
     rgMsg.textContent='…';
     const r=await api('/api/auth/register',{method:'POST',body:JSON.stringify({username:$('#rgUser').value,password:$('#rgPass').value,nickname:$('#rgNick').value})});
-    if(r.ok){rgMsg.className='form-msg ok';rgMsg.textContent=T('✓ 注册成功，账号为待审批状态，管理员批准后即可登录。','✓ Registered. Pending admin approval.')}
+    if(r.ok){rgMsg.className='form-msg ok';rgMsg.textContent=T('✓ 注册成功，已赠送 7 天会员，现在就能登录。到期后用卡密续期。','✓ Registered. 7-day membership granted — log in now.')}
     else{rgMsg.className='form-msg err';rgMsg.textContent=r.message||r.error||T('注册失败','failed')}
   };
 };
@@ -2818,7 +2905,7 @@ function vipHero(v){
     gold:{icon:'🌟',cls:'vip-gold',text:'黄金会员',sub:v.desc||'',tip:'黄金尊享 · 90 天以上权益'},
     platinum:{icon:'💠',cls:'vip-platinum',text:'白金会员',sub:v.desc||'',tip:'白金尊享 · 30 天以上权益'},
     normal:{icon:'✨',cls:'vip-normal',text:'普通会员',sub:v.desc||'',tip:'会员权益生效中'},
-    expired:{icon:'⏳',cls:'vip-expired',text:'会员已到期',sub:'额度已归零',tip:'请联系管理员续费'}
+    expired:{icon:'⏳',cls:'vip-expired',text:'会员已到期',sub:'额度已归零',tip:'输入卡密即可续期'}
   };
   const c=cfg[v.level]||cfg.normal;
   return '<div class="card vip-hero" style="background:linear-gradient(135deg,var(--bg1),var(--bg2));border:1px solid var(--line)">'
@@ -3089,6 +3176,85 @@ function bpShowProcs(){
   <div style="overflow-x:auto"><table class="bp-proc-tbl"><thead><tr><th>名称</th><th>PID</th><th>CPU</th><th>内存</th><th>重启</th><th>运行时长</th></tr></thead><tbody>${rows}</tbody></table></div>`);
 }
 
+PANELS.cardkeys=async function(){
+  const main=$('#main');
+  if(!state.user||!state.user.is_card_owner){
+    main.innerHTML='<div class="lock-card"><div class="lock-icon">🔒</div><div class="lock-title">'+T('仅所有者可用','Owner only')+'</div><div class="lock-desc">'+T('卡密生成与提取仅限所有者账号。','Card key management is restricted to the owner account.')+'</div></div>';
+    return;
+  }
+  main.innerHTML=`<div class="card form-box">
+    <div class="card-title">${T('🎟 卡密生成','Generate card keys')}</div>
+    <div class="field" style="display:flex;gap:8px;flex-wrap:wrap">
+      <label>${T('张数','count')} <input id="ckCount" type="number" min="1" max="500" value="10" style="width:70px"></label>
+      <label>${T('天数','days')} <input id="ckDays" type="number" min="1" max="3650" value="30" style="width:80px"></label>
+      <label>${T('备注','note')} <input id="ckNote" maxlength="60" placeholder="${T('用途，如：12月推广','purpose')}" style="width:160px"></label>
+      <button class="btn" id="ckGen">${T('生成','Generate')}</button>
+    </div>
+    <div class="form-msg" id="ckGenMsg"></div>
+    <textarea id="ckOut" rows="6" style="width:100%;background:var(--bg1);border:1px solid var(--line2);border-radius:6px;color:var(--text);padding:8px;font-family:var(--mono);font-size:12px" placeholder="${T('生成的卡密会出现在这里','generated keys appear here')}"></textarea>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+      <button class="btn small" id="ckCopy">${T('复制','Copy')}</button>
+      <button class="btn small secondary" id="ckDownload">${T('下载 txt','Download')}</button>
+    </div>
+  </div>
+  <div class="card form-box" style="margin-top:12px">
+    <div class="card-title">${T('卡密台账','Key ledger')}</div>
+    <div id="ckStats" style="font-size:12px;color:var(--muted)">${T('加载中…','loading…')}</div>
+    <div style="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap;align-items:center">
+      <select id="ckStatus" style="background:var(--bg1);border:1px solid var(--line2);border-radius:6px;color:var(--text);padding:5px 8px;font-size:12px">
+        <option value="all">${T('全部','all')}</option>
+        <option value="unused">${T('未使用','unused')}</option>
+        <option value="used">${T('已使用','used')}</option>
+        <option value="revoked">${T('已吊销','revoked')}</option>
+      </select>
+      <button class="btn small" id="ckRefresh">${T('刷新','Refresh')}</button>
+      <button class="btn small secondary" id="ckExport">${T('提取未使用(下载)','Export unused')}</button>
+    </div>
+    <div id="ckTable" style="overflow-x:auto"></div>
+  </div>`;
+  const loadList=async()=>{
+    const st=$('#ckStatus').value;
+    const r=await api('/api/admin/cardkeys?status='+st+'&limit=200');
+    if(!r.ok){$('#ckStats').textContent=r.message||r.error||T('加载失败','failed');return}
+    const s=r.stats;
+    $('#ckStats').innerHTML=T('总','total')+' '+s.total+' ｜ '+T('未用','unused')+' '+s.unused+' ｜ '+T('已用','used')+' '+s.used+' ｜ '+T('吊销','revoked')+' '+s.revoked+' ｜ '+T('已兑天数','days redeemed')+' '+s.days_redeemed;
+    const rows=(r.rows||[]).map(k=>`<tr>
+      <td class="num">${k.id}</td>
+      <td style="font-family:var(--mono)">${esc(k.code)}</td>
+      <td class="num">${k.days}</td>
+      <td><span class="badge ${k.status==='unused'?'approved':k.status==='used'?'rejected':'pending'}">${k.status==='unused'?'未使用':k.status==='used'?'已使用':'已吊销'}</span></td>
+      <td>${esc(k.batch||'')}</td>
+      <td class="num">${k.used_username?esc(k.used_username):'—'}</td>
+      <td class="num">${k.created_at?new Date(k.created_at).toLocaleDateString('zh-CN'):'—'}</td>
+      <td>${k.status==='unused'?'<button class="btn small secondary" data-act="ckRevoke" data-code="'+esc(k.code)+'">'+T('吊销','Revoke')+'</button>':''}</td>
+    </tr>`).join('');
+    $('#ckTable').innerHTML='<table class="bp-proc-tbl"><thead><tr><th>#</th><th>卡密</th><th>天</th><th>状态</th><th>批次</th><th>使用者</th><th>生成日</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>';
+    $$('#ckTable [data-act="ckRevoke"]').forEach(b=>b.onclick=async()=>{
+      if(!confirm(T('确认吊销该卡密？','revoke this key?')))return;
+      const rr=await api('/api/admin/cardkeys/revoke',{method:'POST',body:JSON.stringify({code:b.dataset.code})});
+      if(rr.ok){toast(T('已吊销','revoked'));loadList()}else toast(rr.message||rr.error||T('失败','failed'));
+    });
+  };
+  $('#ckRefresh').onclick=loadList;
+  $('#ckStatus').onchange=loadList;
+  $('#ckGen').onclick=async()=>{
+    const msg=$('#ckGenMsg');msg.className='form-msg';msg.textContent='…';
+    const r=await api('/api/admin/cardkeys/generate',{method:'POST',body:JSON.stringify({count:Number($('#ckCount').value)||10,days:Number($('#ckDays').value)||30,note:$('#ckNote').value.trim()||null})});
+    if(r.ok){msg.className='form-msg ok';msg.textContent=T('✓ 已生成 '+r.codes.length+' 张（批次 '+r.batch+'）','✓ '+r.codes.length+' keys, batch '+r.batch);$('#ckOut').value=r.codes.join('\n');loadList()}
+    else{msg.className='form-msg err';msg.textContent=r.message||r.error||T('生成失败','failed')}
+  };
+  $('#ckCopy').onclick=async()=>{const t=$('#ckOut').value;if(!t){toast(T('没有可复制内容','nothing to copy'));return}try{await navigator.clipboard.writeText(t);toast(T('已复制','copied'))}catch(e){toast(T('复制失败','copy failed'))}};
+  $('#ckDownload').onclick=()=>{const t=$('#ckOut').value;if(!t){toast(T('没有可下载内容','nothing'));return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download='w1-cardkeys.txt';a.click()};
+  $('#ckExport').onclick=async()=>{
+    const st=$('#ckStatus').value;
+    const res=await fetch('/api/admin/cardkeys/export'+(st&&st!=='all'?'?status='+st:''));
+    if(!res.ok){toast(T('导出失败','export failed'));return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(await res.blob());a.download='w1-cardkeys-unused.txt';a.click();
+  };
+  loadList();
+};
+
 PANELS.admin=async function(){
   const main=$('#main');
   if(!state.admin){
@@ -3125,8 +3291,7 @@ PANELS.admin=async function(){
         <button class="btn small ${u.permanent?'':'secondary'}" data-act="perm" data-id="${u.id}" data-on="${u.permanent?'0':'1'}">${u.permanent?'💎永久':'永久'}</button>
         <button class="btn small ${u.is_owner?'':'secondary'}" data-act="owner" data-id="${u.id}" data-on="${u.is_owner?'0':'1'}">${u.is_owner?'👑老板':'老板'}</button>
       </span>
-      ${u.status!=='approved'?`<button class="btn small" data-act="approve" data-id="${u.id}">${T('批准','Approve')}</button>`:''}
-      ${u.status!=='rejected'?`<button class="btn small secondary" data-act="reject" data-id="${u.id}">${T('拒绝','Reject')}</button>`:''}
+      <!-- 2026-12-05 取消人工批准：审批按钮移除 -->
       <button class="btn small danger" data-act="delete" data-id="${u.id}">${T('删除','Delete')}</button>
     </td></tr>`).join('');
   const hrows=(health.latest_by_source||[]).map(h=>`<div class="health-row">
@@ -3300,7 +3465,7 @@ async function boot(){
   // 会话恢复（会员与后台互不影响）
   const me=await api('/api/auth/me');
   if(me.ok&&me.user&&me.user.status==='approved'){state.user=me.user;
-    if(me.user.username==='13665437670'||me.user.is_owner)state.admin=true;
+    if(me.user.is_card_owner||me.user.is_owner)state.admin=true;
     renderNav();}
   refreshUserChip();
   // 后台会话恢复：只认 w1_admin cookie 是否真实有效，不再用「接口能通就当 admin」的兜底。
@@ -3541,28 +3706,5 @@ PANELS.today=async function(){
   const rv=$('#todayReviewBtn'); if(rv) rv.onclick=async function(){const date=$('#todayReviewDate').value;const r=await api('/api/today/review?date='+encodeURIComponent(date));const out=$('#todayReviewOut');if(!r||!r.ok){out.textContent='复盘数据不足：'+((r&&r.error)||'');return}out.innerHTML='当日 BTC '+r.day.open+' → '+r.day.close+'（'+r.day.ret_pct+'%），快照 '+esc(r.snapshot.bias)+'，判定 '+(r.hit?'✅ 命中':'❌ 未命中');};
 };
 
-PANELS.watchlist=async function(){
-  startTabTimer('watchlist',PANELS.watchlist);
-  const main=$('#main');
-  let list=[]; try{list=JSON.parse(localStorage.getItem('w1_watchlist')||'["BTC","ETH","SOL"]')}catch(e){list=['BTC','ETH','SOL']}
-  if(!Array.isArray(list))list=['BTC','ETH','SOL'];
-  const d=await api('/api/coins'); const coins=(d&&d.coins)||[];
-  const map={}; coins.forEach(function(c){map[c.symbol]=c});
-  const u=state.user||{};
-  const vip=u.vip||{};
-  main.innerHTML='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div class="rs-title" style="font-size:20px">👤 我的 / 自选</div><div class="rs-sub">本地保存 · 会员状态 · 快速查看</div></div><button class="btn secondary" id="wlAccount">账户</button></div>'
-    +'<div class="today-links" style="margin-top:12px"><input id="wlInput" placeholder="输入币种，如 BTC" style="background:var(--bg2);border:1px solid var(--line);color:var(--fg);border-radius:6px;padding:7px 10px;min-width:180px"><button class="btn" id="wlAdd">+ 添加</button></div>'
-    +'<div id="wlChips" class="today-links" style="margin-top:10px"></div>'
-    +'<div id="wlGrid" class="rs-grid" style="margin-top:14px"></div></div>'
-    +'<div class="card"><div class="rs-title">会员状态</div><div class="today-row"><span>账户</span><span>'+esc(u.username||'未登录')+'</span><span>'+esc(u.status||'')+'</span></div><div class="today-row"><span>会员</span><span>'+esc(vip.expired?'已到期':(vip.expires_at?('到期 '+new Date(Number(vip.expires_at)*1000).toLocaleDateString('zh-CN')):'—'))+'</span><span></span></div><div class="rs-sub">自选列表仅保存在当前浏览器；会员数据由后端账户体系管理。</div></div>';
-  function save(){try{localStorage.setItem('w1_watchlist',JSON.stringify(list))}catch(e){}}
-  function render(){
-    $('#wlChips').innerHTML=list.map(function(s){return '<span class="wl-chip">'+esc(s)+' <b data-rm="'+esc(s)+'">×</b></span>'}).join('')||'<span class="rs-sub">尚未添加自选</span>';
-    $('#wlGrid').innerHTML=list.map(function(s){var c=map[s]; if(!c)return ''; var chg=Number(c.change_24h||0); var col=chg>=0?'#c0392b':'#2e7d5b'; return '<div class="rs-card"><div class="rs-label">'+esc(s)+'</div><div class="rs-value">$'+Number(c.price||0).toLocaleString('en-US',{maximumFractionDigits:2})+'</div><div class="rs-sub" style="color:'+col+'">'+(chg>=0?'+':'')+chg.toFixed(2)+'%</div></div>'}).join('');
-    $$('#wlChips [data-rm]').forEach(function(b){b.onclick=function(){list=list.filter(function(x){return x!==b.dataset.rm});save();render()}});
-  }
-  $('#wlAdd').onclick=function(){var v=($('#wlInput').value||'').trim().toUpperCase(); if(v&&!list.includes(v)){list.push(v);save();render();$('#wlInput').value=''}};
-  $('#wlInput').onkeydown=function(e){if(e.key==='Enter')$('#wlAdd').click()};
-  $('#wlAccount').onclick=function(){switchTab('account')};
-  render();
-};
+// 2026-12-05 自选已下线：统一看数据，入口并入市场/全球资产页
+PANELS.watchlist=async function(){ switchTab('markets'); };

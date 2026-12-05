@@ -1,5 +1,9 @@
 #!/usr/bin/env node
 'use strict';
+const _IND = require('../lib/indicators');
+const emaArr = _IND.emaArr;   // 2026-12-05 收敛至 lib/indicators.js
+const atrArr = _IND.atrArr;   // 2026-12-05 收敛至 lib/indicators.js
+const adxArr = _IND.adxArr;   // 2026-12-05 收敛至 lib/indicators.js
 // ============================================================
 // 无名 v2 · 大趋势引擎（2026-08-12）
 //  - 唐奇安通道突破（海龟式）：突破 55 日高点做多 / 55 日低点做空
@@ -11,15 +15,6 @@ const Database = require('better-sqlite3');
 const db = new Database('/home/ubuntu/btc-oracle/backtest/hist.db', { readonly: true });
 
 const h1 = db.prepare("SELECT ts,o,h,l,c,v FROM klines WHERE symbol='BTCUSDT' ORDER BY ts").all();
-function emaArr(arr, n) { const k = 2 / (n + 1); const out = [arr[0]]; for (let i = 1; i < arr.length; i++) out.push(arr[i] * k + out[i - 1] * (1 - k)); return out; }
-function atrArr(bars, n = 14) {
-  const out = new Array(bars.length).fill(0);
-  for (let i = 1; i < bars.length; i++) {
-    const tr = Math.max(bars[i].h - bars[i].l, Math.abs(bars[i].h - bars[i - 1].c), Math.abs(bars[i].l - bars[i - 1].c));
-    out[i] = i === 1 ? tr : (out[i - 1] * (n - 1) + tr) / n;
-  }
-  return out;
-}
 const d1 = (() => {
   const map = new Map();
   for (const b of h1) {
@@ -37,20 +32,6 @@ const fgi = db.prepare("SELECT ts, value FROM fgi ORDER BY ts").all();
 let fgiIdx = 0;
 function fgiAt(ts) { while (fgiIdx + 1 < fgi.length && fgi[fgiIdx + 1].ts * 1000 <= ts) fgiIdx++; return fgi[fgiIdx] ? fgi[fgiIdx].value : 50; }
 // 日线 ADX
-function adxArr(bars, n = 14) {
-  const out = new Array(bars.length).fill(0); let pDM = 0, mDM = 0, trSum = 0;
-  for (let i = 1; i < bars.length; i++) {
-    const up = bars[i].h - bars[i - 1].h, dn = bars[i - 1].l - bars[i].l;
-    const pDm = up > dn && up > 0 ? up : 0, mDm = dn > up && dn > 0 ? dn : 0;
-    const tr = Math.max(bars[i].h - bars[i].l, Math.abs(bars[i].h - bars[i - 1].c), Math.abs(bars[i].l - bars[i - 1].c));
-    if (i <= n) { pDM += pDm; mDM += mDm; trSum += tr; if (i < n) continue; }
-    else { pDM = pDM - pDM / n + pDm; mDM = mDM - mDM / n + mDm; trSum = trSum - trSum / n + tr; }
-    const pdi = 100 * pDM / (trSum || 1), mdi = 100 * mDM / (trSum || 1);
-    const dx = 100 * Math.abs(pdi - mdi) / ((pdi + mdi) || 1);
-    out[i] = i === n ? dx : (out[i - 1] * (n - 1) + dx) / n;
-  }
-  return out;
-}
 const adxD = adxArr(d1, 14);
 
 function run(cfg) {
