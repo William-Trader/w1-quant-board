@@ -1486,3 +1486,65 @@ body{
 .acct-code:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--amber-soft)}
 .acct-btn{padding:9px 20px;background:linear-gradient(135deg,var(--accent),#2a7fd4);border:none;border-radius:8px;color:#fff;font-weight:800;letter-spacing:1px;cursor:pointer}
 .acct-btn:hover{filter:brightness(1.12)}
+
+
+/* ===== Card Key Console v2 — 专业卡密管理后台 ===== */
+.ck-wrap{max-width:1400px;margin:0 auto}
+.ck-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.ck-h1{font-family:var(--serif);font-size:20px;color:var(--text)}
+.ck-sub{font-size:12px;color:var(--muted);margin-top:3px}
+.ck-head-actions{display:flex;gap:8px}
+.ck-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px;position:relative}
+.ck-skeleton{grid-column:1/-1;color:var(--muted);font-size:12px;padding:12px}
+.ck-stat{background:var(--bg1);border:1px solid var(--line);border-radius:9px;padding:13px 15px;position:relative;overflow:hidden}
+.ck-stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--neutral)}
+.ck-stat-green::before{background:var(--green)}
+.ck-stat-amber::before{background:var(--amber)}
+.ck-stat-red::before{background:var(--down)}
+.ck-stat-label{font-size:11px;color:var(--muted);letter-spacing:.5px}
+.ck-stat-value{font-family:var(--serif);font-size:25px;color:var(--text);margin-top:5px;line-height:1}
+.ck-stat-green .ck-stat-value{color:var(--green)}
+.ck-stat-amber .ck-stat-value{color:var(--amber)}
+.ck-stat-red .ck-stat-value{color:var(--down)}
+.ck-trend{grid-column:1/-1;display:flex;align-items:flex-end;gap:5px;background:var(--bg1);border:1px solid var(--line);border-radius:9px;padding:9px 14px;min-height:46px}
+.ck-trend-label{font-size:11px;color:var(--muted);margin-right:auto;align-self:center}
+.ck-trend-bar{display:flex;align-items:flex-end;height:28px;width:18px;background:var(--bg2);border-radius:3px}
+.ck-trend-bar i{display:block;width:100%;background:var(--accent);border-radius:3px;opacity:.8}
+.ck-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.ck-tab{background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);font-size:13px;padding:9px 16px;cursor:pointer;font-family:inherit;transition:all .15s}
+.ck-tab:hover{color:var(--text)}
+.ck-tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.ck-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.ck-search{flex:1;min-width:220px;background:var(--bg2);border:1px solid var(--line);border-radius:6px;color:var(--text);padding:7px 10px;font-size:12px;font-family:inherit}
+.ck-search:focus,.ck-sel:focus{outline:none;border-color:var(--accent)}
+.ck-sel{background:var(--bg2);border:1px solid var(--line);border-radius:6px;color:var(--text);padding:7px 8px;font-size:12px;font-family:inherit}
+.ck-bulkbar{display:flex;gap:10px;align-items:center;background:var(--amber-dim);border:1px solid var(--amber);border-radius:6px;padding:7px 12px;margin-bottom:10px;font-size:12px}
+.ck-bulkbar span{color:var(--amber)}
+.ck-table-wrap{overflow-x:auto;min-height:80px}
+.ck-tbl{width:100%;font-size:12px}
+.ck-tbl th{text-align:left;color:var(--muted);font-weight:500;font-size:11px;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ck-tbl td{padding:8px;border-bottom:1px solid var(--line2);vertical-align:middle}
+.ck-tbl tr:hover td{background:var(--bg2)}
+.ck-badge{display:inline-block;font-size:10px;padding:2px 8px;border-radius:3px;border:1px solid;letter-spacing:.5px;white-space:nowrap}
+.ck-unused{color:var(--green);border-color:rgba(95,158,122,.4);background:var(--green-soft)}
+.ck-used{color:var(--amber);border-color:rgba(200,160,60,.4);background:var(--amber-soft)}
+.ck-revoked{color:var(--muted);border-color:var(--line);background:var(--bg2)}
+.ck-mini-bar{display:inline-block;width:48px;height:5px;background:var(--bg2);border-radius:3px;vertical-align:middle;margin-right:5px;overflow:hidden}
+.ck-mini-bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.ck-pager{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:11px;color:var(--muted)}
+.ck-pager-btns{display:flex;gap:6px}
+.ck-gen-note{font-size:11px;color:var(--muted);margin:8px 0;line-height:1.6}
+.ck-out{width:100%;background:var(--bg0);border:1px solid var(--line);border-radius:6px;color:var(--text);padding:10px;font-family:var(--mono);font-size:12px;line-height:1.7;resize:vertical}
+.ck-timeline{max-height:560px;overflow-y:auto}
+.ck-audit-item{display:flex;gap:12px;padding:11px 8px;border-bottom:1px solid var(--line2)}
+.ck-audit-icon{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--bg2);font-size:13px;flex:none}
+.ck-audit-generate .ck-audit-icon{background:var(--green-soft)}
+.ck-audit-redeem .ck-audit-icon{background:var(--amber-soft)}
+.ck-audit-revoke .ck-audit-icon{background:var(--down-soft)}
+.ck-audit-body{flex:1;min-width:0}
+.ck-audit-top{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--text)}
+.ck-audit-detail{font-size:11px;color:var(--muted);margin-top:3px;word-break:break-all}
+.ck-audit-detail code{font-family:var(--mono);color:var(--accent)}
+.ck-audit-actor{font-size:10px;color:var(--muted);margin-top:3px}
+.btn.danger{color:var(--down);border-color:var(--down);background:var(--down-soft)}
+.btn:disabled{opacity:.4;cursor:not-allowed}

@@ -3176,83 +3176,285 @@ function bpShowProcs(){
   <div style="overflow-x:auto"><table class="bp-proc-tbl"><thead><tr><th>名称</th><th>PID</th><th>CPU</th><th>内存</th><th>重启</th><th>运行时长</th></tr></thead><tbody>${rows}</tbody></table></div>`);
 }
 
+/* ==========================================================================
+ * 卡密管理后台 v2 — 专业版
+ * 统计卡片 / 批次概览 / 搜索分页排序台账 / 批量吊销 / 审计时间线
+ * ========================================================================== */
 PANELS.cardkeys=async function(){
   const main=$('#main');
   if(!state.user||!state.user.is_card_owner){
     main.innerHTML='<div class="lock-card"><div class="lock-icon">🔒</div><div class="lock-title">'+T('仅所有者可用','Owner only')+'</div><div class="lock-desc">'+T('卡密生成与提取仅限所有者账号。','Card key management is restricted to the owner account.')+'</div></div>';
     return;
   }
-  main.innerHTML=`<div class="card form-box">
-    <div class="card-title">${T('🎟 卡密生成','Generate card keys')}</div>
-    <div class="field" style="display:flex;gap:8px;flex-wrap:wrap">
-      <label>${T('张数','count')} <input id="ckCount" type="number" min="1" max="500" value="10" style="width:70px"></label>
-      <label>${T('天数','days')} <input id="ckDays" type="number" min="1" max="3650" value="30" style="width:80px"></label>
-      <label>${T('备注','note')} <input id="ckNote" maxlength="60" placeholder="${T('用途，如：12月推广','purpose')}" style="width:160px"></label>
-      <button class="btn" id="ckGen">${T('生成','Generate')}</button>
+  const CK={tab:'ledger',page:0,limit:50,q:'',status:'all',sort:'id',order:'desc',
+            auditPage:0,auditAction:'all',auditQ:'',selected:new Set(),stats:null};
+  main.innerHTML=`
+  <div class="ck-wrap">
+    <div class="ck-head">
+      <div><div class="ck-h1">🎟 ${T('卡密管理中心','Card Key Console')}</div>
+        <div class="ck-sub">${T('生成 · 分发 · 台账 · 审计 全流程管理','Generate, distribute, track and audit — all in one place')}</div></div>
+      <div class="ck-head-actions">
+        <button class="btn small secondary" id="ckReload">↻ ${T('刷新','Refresh')}</button>
+      </div>
     </div>
-    <div class="form-msg" id="ckGenMsg"></div>
-    <textarea id="ckOut" rows="6" style="width:100%;background:var(--bg1);border:1px solid var(--line2);border-radius:6px;color:var(--text);padding:8px;font-family:var(--mono);font-size:12px" placeholder="${T('生成的卡密会出现在这里','generated keys appear here')}"></textarea>
-    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-      <button class="btn small" id="ckCopy">${T('复制','Copy')}</button>
-      <button class="btn small secondary" id="ckDownload">${T('下载 txt','Download')}</button>
+    <div class="ck-stats" id="ckStats"><div class="ck-skeleton">${T('加载统计…','loading stats…')}</div></div>
+
+    <div class="ck-tabs">
+      <button class="ck-tab active" data-tab="ledger">${T('📋 卡密台账','Ledger')}</button>
+      <button class="ck-tab" data-tab="generate">${T('➕ 生成卡密','Generate')}</button>
+      <button class="ck-tab" data-tab="audit">${T('📜 审计日志','Audit Log')}</button>
     </div>
-  </div>
-  <div class="card form-box" style="margin-top:12px">
-    <div class="card-title">${T('卡密台账','Key ledger')}</div>
-    <div id="ckStats" style="font-size:12px;color:var(--muted)">${T('加载中…','loading…')}</div>
-    <div style="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap;align-items:center">
-      <select id="ckStatus" style="background:var(--bg1);border:1px solid var(--line2);border-radius:6px;color:var(--text);padding:5px 8px;font-size:12px">
-        <option value="all">${T('全部','all')}</option>
-        <option value="unused">${T('未使用','unused')}</option>
-        <option value="used">${T('已使用','used')}</option>
-        <option value="revoked">${T('已吊销','revoked')}</option>
-      </select>
-      <button class="btn small" id="ckRefresh">${T('刷新','Refresh')}</button>
-      <button class="btn small secondary" id="ckExport">${T('提取未使用(下载)','Export unused')}</button>
+
+    <!-- 台账 -->
+    <div class="ck-pane" id="ckPane-ledger">
+      <div class="card">
+        <div class="ck-toolbar">
+          <input id="ckQ" class="ck-search" placeholder="${T('搜索卡密/批次/备注/使用者…','Search code / batch / note / user…')}">
+          <select id="ckStatus" class="ck-sel">
+            <option value="all">${T('全部状态','All status')}</option>
+            <option value="unused">${T('未使用','Unused')}</option>
+            <option value="used">${T('已使用','Used')}</option>
+            <option value="revoked">${T('已吊销','Revoked')}</option>
+          </select>
+          <select id="ckSort" class="ck-sel">
+            <option value="id">${T('按编号','By ID')}</option>
+            <option value="created_at">${T('按生成时间','By date')}</option>
+            <option value="days">${T('按天数','By days')}</option>
+            <option value="used_at">${T('按使用时间','By used')}</option>
+          </select>
+          <button class="btn small secondary" id="ckOrder" title="${T('切换升降序','toggle sort order')}">↓</button>
+          <button class="btn small secondary" id="ckExport">⬇ ${T('导出','Export')}</button>
+        </div>
+        <div class="ck-bulkbar" id="ckBulk" style="display:none">
+          <span id="ckSelCount">${T('已选 0 张','0 selected')}</span>
+          <button class="btn small danger" id="ckBulkRevoke">${T('批量吊销选中','Revoke selected')}</button>
+          <button class="btn small secondary" id="ckSelClear">${T('取消选择','Clear')}</button>
+        </div>
+        <div id="ckTable" class="ck-table-wrap"><div class="empty">${T('加载中…','loading…')}</div></div>
+        <div class="ck-pager" id="ckPager"></div>
+      </div>
     </div>
-    <div id="ckTable" style="overflow-x:auto"></div>
+
+    <!-- 生成 -->
+    <div class="ck-pane" id="ckPane-generate" style="display:none">
+      <div class="card form-box">
+        <div class="card-title">${T('🎟 批量生成卡密','Generate batch')}</div>
+        <div class="field" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+          <label>${T('张数','count')} <input id="ckCount" type="number" min="1" max="500" value="10" style="width:80px"></label>
+          <label>${T('有效天数','days')} <input id="ckDays" type="number" min="1" max="3650" value="30" style="width:90px"></label>
+          <label>${T('备注 / 用途','note')} <input id="ckNote" maxlength="60" placeholder="${T('如：12月推广','e.g. Dec promo')}" style="width:200px"></label>
+          <button class="btn" id="ckGen">${T('生成卡密','Generate')}</button>
+        </div>
+        <div class="form-msg" id="ckGenMsg"></div>
+        <div class="ck-gen-note">${T('卡密为 16 位随机码（已剔除易混字符），生成后立即入库；请妥善保存下方结果或下载 txt。','16-char random codes (ambiguous chars excluded). Save the result below or download as txt.')}</div>
+        <textarea id="ckOut" rows="8" spellcheck="false" class="ck-out" placeholder="${T('生成的卡密会出现在这里…','generated keys appear here…')}"></textarea>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+          <button class="btn small" id="ckCopy">📋 ${T('复制','Copy')}</button>
+          <button class="btn small secondary" id="ckDownload">⬇ ${T('下载 txt','Download txt')}</button>
+        </div>
+      </div>
+      <div class="card" id="ckBatchCard">
+        <div class="card-title">${T('📦 批次概览','Batch overview')}</div>
+        <div id="ckBatchList"><div class="empty">${T('加载中…','loading…')}</div></div>
+      </div>
+    </div>
+
+    <!-- 审计 -->
+    <div class="ck-pane" id="ckPane-audit" style="display:none">
+      <div class="card">
+        <div class="ck-toolbar">
+          <input id="ckAuditQ" class="ck-search" placeholder="${T('搜索卡密/详情…','Search code / detail…')}">
+          <select id="ckAuditAction" class="ck-sel">
+            <option value="all">${T('全部操作','All actions')}</option>
+            <option value="generate">${T('生成','Generate')}</option>
+            <option value="redeem">${T('兑换','Redeem')}</option>
+            <option value="revoke">${T('吊销','Revoke')}</option>
+          </select>
+        </div>
+        <div id="ckAuditList" class="ck-timeline"><div class="empty">${T('加载中…','loading…')}</div></div>
+        <div class="ck-pager" id="ckAuditPager"></div>
+      </div>
+    </div>
   </div>`;
-  const loadList=async()=>{
-    const st=$('#ckStatus').value;
-    const r=await api('/api/admin/cardkeys?status='+st+'&limit=200');
-    if(!r.ok){$('#ckStats').textContent=r.message||r.error||T('加载失败','failed');return}
+
+  const badge=s=>'<span class="ck-badge ck-'+s+'">'+({unused:T('未使用','Unused'),used:T('已使用','Used'),revoked:T('已吊销','Revoked')}[s]||s)+'</span>';
+  const fmtTs=v=>v?new Date(Number(v)>1e12?Number(v):Number(v)*1000).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+  const escAttr=s=>esc(String(s||''));
+
+  /* ---------- 统计卡片 ---------- */
+  const loadStats=async()=>{
+    const r=await api('/api/admin/cardkeys?limit=1&offset=0');
+    if(!r.ok)return;
+    CK.stats=r.stats;
     const s=r.stats;
-    $('#ckStats').innerHTML=T('总','total')+' '+s.total+' ｜ '+T('未用','unused')+' '+s.unused+' ｜ '+T('已用','used')+' '+s.used+' ｜ '+T('吊销','revoked')+' '+s.revoked+' ｜ '+T('已兑天数','days redeemed')+' '+s.days_redeemed;
-    const rows=(r.rows||[]).map(k=>`<tr>
-      <td class="num">${k.id}</td>
-      <td style="font-family:var(--mono)">${esc(k.code)}</td>
-      <td class="num">${k.days}</td>
-      <td><span class="badge ${k.status==='unused'?'approved':k.status==='used'?'rejected':'pending'}">${k.status==='unused'?'未使用':k.status==='used'?'已使用':'已吊销'}</span></td>
-      <td>${esc(k.batch||'')}</td>
-      <td class="num">${k.used_username?esc(k.used_username):'—'}</td>
-      <td class="num">${k.created_at?new Date(k.created_at).toLocaleDateString('zh-CN'):'—'}</td>
-      <td>${k.status==='unused'?'<button class="btn small secondary" data-act="ckRevoke" data-code="'+esc(k.code)+'">'+T('吊销','Revoke')+'</button>':''}</td>
-    </tr>`).join('');
-    $('#ckTable').innerHTML='<table class="bp-proc-tbl"><thead><tr><th>#</th><th>卡密</th><th>天</th><th>状态</th><th>批次</th><th>使用者</th><th>生成日</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>';
-    $$('#ckTable [data-act="ckRevoke"]').forEach(b=>b.onclick=async()=>{
-      if(!confirm(T('确认吊销该卡密？','revoke this key?')))return;
-      const rr=await api('/api/admin/cardkeys/revoke',{method:'POST',body:JSON.stringify({code:b.dataset.code})});
-      if(rr.ok){toast(T('已吊销','revoked'));loadList()}else toast(rr.message||rr.error||T('失败','failed'));
-    });
+    const cards=[
+      {k:'total',label:T('累计生成','Issued'),v:s.total,c:'neutral'},
+      {k:'unused',label:T('未使用','Unused'),v:s.unused,c:'green'},
+      {k:'used',label:T('已兑换','Redeemed'),v:s.used,c:'amber'},
+      {k:'revoked',label:T('已吊销','Revoked'),v:s.revoked,c:'red'},
+      {k:'days',label:T('已兑天数','Days granted'),v:s.days_redeemed,c:'neutral'},
+      {k:'rate',label:T('核销率','Redeem rate'),v:(s.used_rate||0)+'%',c:'amber'}
+    ];
+    $('#ckStats').innerHTML=cards.map(c=>`
+      <div class="ck-stat ck-stat-${c.c}">
+        <div class="ck-stat-label">${c.label}</div>
+        <div class="ck-stat-value num">${c.v}</div>
+      </div>`).join('');
+    renderBatches(s.byBatch||[]);
+    renderTrend(s.trend||[]);
   };
-  $('#ckRefresh').onclick=loadList;
-  $('#ckStatus').onchange=loadList;
+  const renderBatches=rows=>{
+    if(!rows.length){$('#ckBatchList').innerHTML='<div class="empty">'+T('暂无批次','No batches')+'</div>';return}
+    $('#ckBatchList').innerHTML='<table class="bp-proc-tbl"><thead><tr><th>'+T('批次','Batch')+'</th><th>'+T('天数','Days')+'</th><th>'+T('总数','Total')+'</th><th>'+T('未用','Unused')+'</th><th>'+T('已用','Used')+'</th><th>'+T('使用率','Rate')+'</th></tr></thead><tbody>'+
+      rows.map(b=>{const rate=b.n?Math.round(b.used/b.n*100):0;return `<tr>
+        <td style="font-family:var(--mono)">${esc(b.batch||'—')}</td><td class="num">${b.days}</td>
+        <td class="num">${b.n}</td><td class="num">${b.unused||0}</td><td class="num">${b.used||0}</td>
+        <td><div class="ck-mini-bar"><i style="width:${rate}%"></i></div><span class="num">${rate}%</span></td>
+      </tr>`}).join('')+'</tbody></table>';
+  };
+  const renderTrend=rows=>{
+    if(!rows.length)return;
+    const max=Math.max(...rows.map(r=>r.n),1);
+    const el=document.createElement('div');
+    el.className='ck-trend';
+    el.innerHTML='<span class="ck-trend-label">'+T('近7日生成','7d issued')+'</span>'+rows.map(r=>
+      '<span class="ck-trend-bar" title="'+r.d+': '+r.n+'"><i style="height:'+Math.max(3,Math.round(r.n/max*26))+'px"></i></span>').join('');
+    $('#ckStats').appendChild(el);
+  };
+
+  /* ---------- 台账 ---------- */
+  const loadList=async()=>{
+    const qs=new URLSearchParams({status:CK.status,q:CK.q,sort:CK.sort,order:CK.order,
+      limit:String(CK.limit),offset:String(CK.page*CK.limit)});
+    const r=await api('/api/admin/cardkeys?'+qs.toString());
+    if(!r.ok){$('#ckTable').innerHTML='<div class="empty">'+(r.error||T('加载失败','failed'))+'</div>';return}
+    const rows=r.rows||[];
+    if(!rows.length){$('#ckTable').innerHTML='<div class="empty">'+T('没有匹配的卡密','No matching keys')+'</div>'}
+    else{
+      $('#ckTable').innerHTML='<table class="bp-proc-tbl ck-tbl"><thead><tr>'+
+        '<th style="width:30px"><input type="checkbox" id="ckAll"></th><th>#'+'</th><th>'+T('卡密','Code')+'</th><th>'+T('天','Days')+'</th>'+
+        '<th>'+T('状态','Status')+'</th><th>'+T('批次','Batch')+'</th><th>'+T('备注','Note')+'</th><th>'+T('使用者','Used by')+'</th><th>'+T('生成于','Created')+'</th><th></th></tr></thead><tbody>'+
+        rows.map(k=>`<tr>
+          <td>${k.status==='unused'?'<input type="checkbox" class="ck-pick" data-code="'+escAttr(k.code)+'">':''}</td>
+          <td class="num">${k.id}</td>
+          <td style="font-family:var(--mono);font-size:11px">${esc(k.code)}</td>
+          <td class="num">${k.days}</td>
+          <td>${badge(k.status)}</td>
+          <td style="font-family:var(--mono);font-size:10px">${esc(k.batch||'—')}</td>
+          <td>${esc(k.note||'—')}</td>
+          <td>${k.used_username?esc(k.used_username):'—'}</td>
+          <td class="data-ts">${fmtTs(k.created_at)}</td>
+          <td>${k.status==='unused'?'<button class="btn small secondary" data-act="ckRevoke" data-code="'+escAttr(k.code)+'">'+T('吊销','Revoke')+'</button>':''}</td>
+        </tr>`).join('')+'</tbody></table>';
+    }
+    const total=r.total||0,pages=Math.max(1,Math.ceil(total/CK.limit));
+    $('#ckPager').innerHTML='<span class="num">'+T('共','total')+' '+total+' '+T('张','keys')+' · '+T('第','page')+' '+(CK.page+1)+'/'+pages+'</span>'+
+      '<span class="ck-pager-btns"><button class="btn small secondary" id="ckPrev" '+(CK.page<=0?'disabled':'')+'>← '+T('上页','Prev')+'</button>'+
+      '<button class="btn small secondary" id="ckNext" '+(CK.page+1>=pages?'disabled':'')+'>'+T('下页','Next')+' →</button></span>';
+    $('#ckPrev').onclick=()=>{if(CK.page>0){CK.page--;loadList()}};
+    $('#ckNext').onclick=()=>{if(CK.page+1<pages){CK.page++;loadList()}};
+    $$('#ckTable [data-act="ckRevoke"]').forEach(b=>b.onclick=async()=>{
+      if(!confirm(T('确认吊销该卡密？此操作不可撤销。','Revoke this key? This cannot be undone.')))return;
+      const rr=await api('/api/admin/cardkeys/revoke',{method:'POST',body:JSON.stringify({code:b.dataset.code})});
+      if(rr.ok){toast(T('已吊销','revoked'));loadList();loadStats()}else toast(rr.message||rr.error||T('失败','failed'));
+    });
+    CK.selected.clear();
+    $$('#ckTable .ck-pick').forEach(cb=>cb.onchange=()=>{
+      if(cb.checked)CK.selected.add(cb.dataset.code);else CK.selected.delete(cb.dataset.code);
+      updateBulkBar();
+    });
+    const all=$('#ckAll');
+    if(all)all.onchange=()=>{$$('#ckTable .ck-pick').forEach(cb=>{cb.checked=all.checked;
+      if(all.checked)CK.selected.add(cb.dataset.code);else CK.selected.delete(cb.dataset.code)});updateBulkBar()};
+    updateBulkBar();
+  };
+  const updateBulkBar=()=>{
+    const bar=$('#ckBulk');
+    bar.style.display=CK.selected.size?'flex':'none';
+    $('#ckSelCount').textContent=T('已选','selected')+' '+CK.selected.size+' '+T('张','keys');
+  };
+
+  /* ---------- 审计时间线 ---------- */
+  const loadAudit=async()=>{
+    const qs=new URLSearchParams({action:CK.auditAction,q:CK.auditQ,limit:'100',offset:String(CK.auditPage*100)});
+    const r=await api('/api/admin/cardkeys/audit?'+qs.toString());
+    if(!r.ok){$('#ckAuditList').innerHTML='<div class="empty">'+(r.error||T('加载失败','failed'))+'</div>';return}
+    const rows=r.rows||[];
+    if(!rows.length){$('#ckAuditList').innerHTML='<div class="empty">'+T('暂无审计记录','No audit records')+'</div>'}
+    else{
+      const icon={generate:'➕',redeem:'✅',revoke:'🚫'};
+      const cls={generate:'gen',redeem:'redeem',revoke:'revoke'};
+      const label={generate:T('生成','Generated'),redeem:T('兑换','Redeemed'),revoke:T('吊销','Revoked')};
+      $('#ckAuditList').innerHTML=rows.map(a=>{
+        let detail='';try{detail=JSON.parse(a.detail||'{}')}catch(e){detail={}}
+        const d=[detail.batch?('批次 '+esc(detail.batch)):'',detail.days?('· '+detail.days+T('天','d')):'',
+                 detail.expires_at?('· '+fmtTs(detail.expires_at)):''].filter(Boolean).join(' ');
+        return `<div class="ck-audit-item ck-audit-${cls[a.action]||'other'}">
+          <div class="ck-audit-icon">${icon[a.action]||'•'}</div>
+          <div class="ck-audit-body">
+            <div class="ck-audit-top"><b>${label[a.action]||esc(a.action)}</b>
+              <span class="data-ts">${fmtTs(a.ts)}</span></div>
+            <div class="ck-audit-detail">${a.code?'<code>'+esc(a.code)+'</code> ':''}${d}</div>
+            <div class="ck-audit-actor">👤 ${esc(a.actor||'system')}</div>
+          </div></div>`}).join('');
+    }
+    const total=r.total||0,pages=Math.max(1,Math.ceil(total/100));
+    $('#ckAuditPager').innerHTML='<span class="num">'+T('共','total')+' '+total+' '+T('条','records')+' · '+(CK.auditPage+1)+'/'+pages+'</span>'+
+      '<span class="ck-pager-btns"><button class="btn small secondary" id="ckAPrev" '+(CK.auditPage<=0?'disabled':'')+'>←</button>'+
+      '<button class="btn small secondary" id="ckANext" '+(CK.auditPage+1>=pages?'disabled':'')+'>→</button></span>';
+    $('#ckAPrev').onclick=()=>{if(CK.auditPage>0){CK.auditPage--;loadAudit()}};
+    $('#ckANext').onclick=()=>{if(CK.auditPage+1<pages){CK.auditPage++;loadAudit()}};
+  };
+
+  /* ---------- Tab 切换 ---------- */
+  $$('.ck-tab').forEach(t=>t.onclick=()=>{
+    CK.tab=t.dataset.tab;
+    $$('.ck-tab').forEach(x=>x.classList.toggle('active',x===t));
+    ['ledger','generate','audit'].forEach(p=>$('#ckPane-'+p).style.display=(p===CK.tab?'':'none'));
+    if(CK.tab==='audit')loadAudit();
+    if(CK.tab==='generate')loadStats();
+  });
+
+  /* ---------- 事件绑定 ---------- */
+  $('#ckReload').onclick=()=>{loadStats();loadList();if(CK.tab==='audit')loadAudit()};
+  let qTimer;
+  $('#ckQ').oninput=e=>{clearTimeout(qTimer);qTimer=setTimeout(()=>{CK.q=e.target.value.trim();CK.page=0;loadList()},300)};
+  $('#ckStatus').onchange=e=>{CK.status=e.target.value;CK.page=0;loadList()};
+  $('#ckSort').onchange=e=>{CK.sort=e.target.value;CK.page=0;loadList()};
+  $('#ckOrder').onclick=()=>{CK.order=CK.order==='desc'?'asc':'desc';$('#ckOrder').textContent=CK.order==='desc'?'↓':'↑';loadList()};
+  $('#ckBulkRevoke').onclick=async()=>{
+    const codes=[...CK.selected];
+    if(!codes.length)return;
+    if(!confirm(T('确认批量吊销 '+codes.length+' 张卡密？此操作不可撤销。','Revoke '+codes.length+' keys? This cannot be undone.')))return;
+    const r=await api('/api/admin/cardkeys/revoke-batch',{method:'POST',body:JSON.stringify({codes})});
+    if(r.ok){toast(T('✓ 已吊销 '+r.succeeded+' 张','✓ '+r.succeeded+' revoked')+(r.failed.length?T('，失败 '+r.failed.length,' · '+r.failed.length+' failed'):''));loadList();loadStats()}
+    else toast(r.error||T('失败','failed'));
+  };
+  $('#ckSelClear').onclick=()=>{CK.selected.clear();$$('#ckTable .ck-pick').forEach(cb=>cb.checked=false);updateBulkBar()};
+  $('#ckExport').onclick=async()=>{
+    const qs=new URLSearchParams({status:CK.status,q:CK.q});
+    const res=await fetch('/api/admin/cardkeys/export?'+qs.toString());
+    if(!res.ok){toast(T('导出失败','export failed'));return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(await res.blob());
+    a.download='w1-cardkeys-'+Date.now()+'.txt';a.click();
+  };
   $('#ckGen').onclick=async()=>{
     const msg=$('#ckGenMsg');msg.className='form-msg';msg.textContent='…';
-    const r=await api('/api/admin/cardkeys/generate',{method:'POST',body:JSON.stringify({count:Number($('#ckCount').value)||10,days:Number($('#ckDays').value)||30,note:$('#ckNote').value.trim()||null})});
-    if(r.ok){msg.className='form-msg ok';msg.textContent=T('✓ 已生成 '+r.codes.length+' 张（批次 '+r.batch+'）','✓ '+r.codes.length+' keys, batch '+r.batch);$('#ckOut').value=r.codes.join('\n');loadList()}
+    const r=await api('/api/admin/cardkeys/generate',{method:'POST',body:JSON.stringify({
+      count:Number($('#ckCount').value)||10,days:Number($('#ckDays').value)||30,note:$('#ckNote').value.trim()||null})});
+    if(r.ok){msg.className='form-msg ok';msg.textContent=T('✓ 已生成 '+r.codes.length+' 张（批次 '+r.batch+'）','✓ '+r.codes.length+' keys, batch '+r.batch);
+      $('#ckOut').value=r.codes.join('\n');loadList();loadStats()}
     else{msg.className='form-msg err';msg.textContent=r.message||r.error||T('生成失败','failed')}
   };
-  $('#ckCopy').onclick=async()=>{const t=$('#ckOut').value;if(!t){toast(T('没有可复制内容','nothing to copy'));return}try{await navigator.clipboard.writeText(t);toast(T('已复制','copied'))}catch(e){toast(T('复制失败','copy failed'))}};
+  $('#ckCopy').onclick=async()=>{const t=$('#ckOut').value;if(!t){toast(T('没有可复制内容','nothing to copy'));return}
+    try{await navigator.clipboard.writeText(t);toast(T('已复制','copied'))}catch(e){toast(T('复制失败','copy failed'))}};
   $('#ckDownload').onclick=()=>{const t=$('#ckOut').value;if(!t){toast(T('没有可下载内容','nothing'));return}
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download='w1-cardkeys.txt';a.click()};
-  $('#ckExport').onclick=async()=>{
-    const st=$('#ckStatus').value;
-    const res=await fetch('/api/admin/cardkeys/export'+(st&&st!=='all'?'?status='+st:''));
-    if(!res.ok){toast(T('导出失败','export failed'));return}
-    const a=document.createElement('a');a.href=URL.createObjectURL(await res.blob());a.download='w1-cardkeys-unused.txt';a.click();
-  };
-  loadList();
+  let aqTimer;
+  $('#ckAuditQ').oninput=e=>{clearTimeout(aqTimer);aqTimer=setTimeout(()=>{CK.auditQ=e.target.value.trim();CK.auditPage=0;loadAudit()},300)};
+  $('#ckAuditAction').onchange=e=>{CK.auditAction=e.target.value;CK.auditPage=0;loadAudit()};
+
+  loadStats();loadList();
 };
 
 PANELS.admin=async function(){
