@@ -1548,3 +1548,30 @@ body{
 .ck-audit-actor{font-size:10px;color:var(--muted);margin-top:3px}
 .btn.danger{color:var(--down);border-color:var(--down);background:var(--down-soft)}
 .btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* ===== 口径标签（立场 headline 基于合约，价格卡片基于现货）· 2026-12-07 ===== */
+.basis-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:8px;font-size:9px;font-weight:500;color:var(--text3);background:var(--bg2);border:1px solid var(--line2);vertical-align:middle;cursor:help;letter-spacing:.2px}
+
+/* ===== 个人中心「简洁清爽」优化 · 2026-12-07 =====
+   目标：降低视觉噪音、弱化发光与强渐变、统一留白，信息层级更清楚。只做覆盖，不改原规则，便于回滚。 */
+.acct-hero{background:var(--bg1);border:1px solid var(--line);padding:20px 22px;gap:16px}
+.acct-ava{width:52px;height:52px;font-size:23px;background:var(--bg2);border:1px solid var(--line2);box-shadow:none;color:var(--accent)}
+.acct-name{font-size:16px;font-weight:700}
+.acct-exp-num{font-size:30px;color:var(--text)}
+.acct-bar{max-width:100%}
+.acct-bar-fill{opacity:.85}
+.acct-card{padding:16px 18px}
+.acct-kv{padding:8px 0;font-size:12.5px}
+.acct-kv b{font-weight:600}
+.acct-grid{margin-top:12px}
+.acct-card .rs-title{font-size:12.5px;font-weight:700;color:var(--text2);letter-spacing:.3px;margin-bottom:4px}
+.acct-redeem .rs-sub{line-height:1.6;color:var(--muted)}
+.acct-btn{background:var(--accent);box-shadow:none}
+.acct-btn:hover{background:var(--accent2);filter:none}
+@media(max-width:520px){
+  .acct-hero{padding:16px;gap:12px}
+  .acct-ava{width:44px;height:44px;font-size:20px}
+  .acct-exp{min-width:96px}
+  .acct-exp-num{font-size:24px}
+  .acct-name{font-size:15px}
+}

@@ -4,6 +4,19 @@ W1 量化看板的版本演进记录。格式遵循 [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [6.2.2] - 2026-12-07
+
+### Fixed（行情计算口径统一）
+- **资金费率单位 100 倍偏差**：`/api/coin/analysis` 的 `positioning.funding` 原样返回 Coinglass 百分数（-0.006229），与全系统小数约定（-0.00006229）不一致，导致币种分析页费率显示差 100 倍。统一 ÷100 对齐，前端 `(funding*100).toFixed(4)+%` 展示，并与 `/api/sentiment-extra` 交叉验证一致。
+- **BTC 占比口径混淆**：`/api/oi-summary` 的 `btc_dominance`（约 44.6%）实为 BTC 未平仓合约占全市场 OI 的份额，前端却标注为「BTC 市占率」，与真实市值占比（CoinGecko 约 54.6%）冲突。新增语义明确的 `btc_oi_share_pct`（保留 `btc_dominance` 兼容），前端标签改为「BTC OI 份额」。
+- **立场涨跌与卡片涨跌口径不一**：8 币立场 headline 基于合约 24h 涨跌、卡片展示现货涨跌，两个数字对不上引发困惑。`/api/coins` 显式返回 `change_24h_futures` 与 `price_basis`，前端为 headline 加「合约口径」标注，保留双口径透明。
+
+### Changed（个人中心「简洁清爽」）
+- `PANELS.account` 弱化强渐变与发光、缩小头像/大数字、统一留白与卡片间距、按钮改扁平；补充 520px 移动端适配。只做样式覆盖不改结构，便于回滚。
+
+### Verified
+- 单元测试 10 组全绿；11 个前端资源全 200；104 个 GET 端点 0 异常（44×200 + 59×鉴权门禁 + 1×参数）；费率/占比与 OKX、CoinGecko 实盘交叉验证一致（BTC 占比 54.6% vs 真实 54.62%）；外网 HTTPS 三处修复均生效；安全门禁完好。
+
 ## [6.2.1] - 2026-12-06
 
 ### Security

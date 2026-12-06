@@ -1650,7 +1650,7 @@ PANELS.coins=async function(){startTabTimer('coins',PANELS.coins);
       <div class="data-ts">${T('资金费率','funding')} ${c.funding!=null?(c.funding*100).toFixed(4)+'%':'—'}</div>
       <div class="conf-bar"><div class="conf-fill" style="width:${confPct}%"></div></div>
       <div class="data-ts">confidence ${confPct}% · <span class="dot ${c.status&&c.status.code==='strengthened'?'g':c.status&&c.status.code==='watch'?'y':'gray'}"></span>${c.status?esc(c.status.code):''}</div>
-      <div class="coin-headline" style="margin-top:8px">${esc(state.lang==='zh'?c.headline_zh:c.headline_en)}</div>
+      <div class="coin-headline" style="margin-top:8px">${esc(state.lang==='zh'?c.headline_zh:c.headline_en)}${c.change_24h_futures!=null&&c.price_basis==='spot'?'<span class="basis-tag" title="'+T('立场基于合约24h涨跌；上方现价/涨跌为现货','Stance uses futures 24h change; price above is spot')+'">'+T('合约口径','futures basis')+'</span>':''}</div>
       <div class="coin-official">
         <span class="of-tag">William archive</span><br>
         ${c.official?`<span class="badge ${c.official.stance}" style="margin-top:4px">${esc(c.official.stance)}</span>
@@ -1954,7 +1954,7 @@ fetch('/api/oi-summary').then(function(r){return r.json()}).then(function(oi){
       +'<div style="background:#1c1e24;padding:6px 8px;border-radius:4px"><div style="font-size:10px;color:#888">\u5168\u5e02\u573a OI</div><div style="font-size:14px;font-weight:600">'+fmtUsd(oi.total_oi_usd)+'</div></div>'
       +'<div style="background:#1c1e24;padding:6px 8px;border-radius:4px"><div style="font-size:10px;color:#888">24h \u53d8\u5316</div><div style="font-size:14px;font-weight:600;color:'+clr+'">'+(pct>=0?'+':'')+pct.toFixed(2)+'%</div></div>'
       +'<div style="background:#1c1e24;padding:6px 8px;border-radius:4px"><div style="font-size:10px;color:#888">BTC OI</div><div style="font-size:14px;font-weight:600">'+fmtUsd(oi.btc_oi_usd)+'</div></div>'
-      +'<div style="background:#1c1e24;padding:6px 8px;border-radius:4px"><div style="font-size:10px;color:#888">BTC \u5e02\u5360\u7387</div><div style="font-size:14px;font-weight:600;color:#d9a441">'+(oi.btc_dominance!=null?oi.btc_dominance.toFixed(1)+'%':'\u2014')+'</div></div>'
+      +'<div style="background:#1c1e24;padding:6px 8px;border-radius:4px"><div style="font-size:10px;color:#888">BTC OI \u4efd\u989d</div><div style="font-size:14px;font-weight:600;color:#d9a441">'+((oi.btc_oi_share_pct!=null?oi.btc_oi_share_pct:oi.btc_dominance)!=null?(oi.btc_oi_share_pct!=null?oi.btc_oi_share_pct:oi.btc_dominance).toFixed(1)+'%':'\u2014')+'</div></div>'
       +'</div>'
       +'<div style="display:flex;justify-content:space-between;font-size:10px;color:#888;margin-bottom:2px"><span>OI \u4fe1\u5fc3</span><span style="color:'+clr+'">'+(pct>=3?'\u6781\u5ea6\u770b\u6da8':pct>=1?'\u770b\u6da8':pct>=-0.5?'\u4e2d\u6027':pct>=-2?'\u504f\u5f31':'\u770b\u8dcc')+'</span></div>'
       +'<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;height:14px;border-radius:7px;background:#1a1c21;overflow:hidden">'
