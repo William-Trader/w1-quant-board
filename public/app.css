@@ -1550,7 +1550,6 @@ body{
 .btn:disabled{opacity:.4;cursor:not-allowed}
 
 /* ===== 口径标签（立场 headline 基于合约，价格卡片基于现货）· 2026-12-07 ===== */
-.basis-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:8px;font-size:9px;font-weight:500;color:var(--text3);background:var(--bg2);border:1px solid var(--line2);vertical-align:middle;cursor:help;letter-spacing:.2px}
 
 /* ===== 个人中心「简洁清爽」优化 · 2026-12-07 =====
    目标：降低视觉噪音、弱化发光与强渐变、统一留白，信息层级更清楚。只做覆盖，不改原规则，便于回滚。 */

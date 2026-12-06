@@ -4,6 +4,15 @@ W1 量化看板的版本演进记录。格式遵循 [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [6.2.3] - 2026-12-07
+
+### Changed（口径彻底统一为单一来源）
+- **8币立场页统一合约口径**：此前 headline 基于合约涨跌、卡片展示现货涨跌，同一页两个数字对不上。v6.2.2 的「合约口径」标注补丁已移除；`/api/coins` 价格与涨跌现在统一取同一份 Coinglass 合约快照，与 headline 完全同源，卡片涨跌精度对齐到 1 位小数。实测 8 币 headline 数字与 change_24h 全部一致。
+- **BTC 占比统一为市值口径**：新增权威函数 `btcMarketDominance()`，overview / etf-flows 的 `proxies.btc_dominance` 统一取 market_global 实时库（约 54.6%，CoinGecko），彻底移除「用 BTC OI/总 OI（约 45%）兜底」的混口径逻辑。oi-summary 移除歧义的 `btc_dominance`，只保留语义明确的 `btc_oi_share_pct`（OI 份额），前端同步去除 fallback。至此 `btc_dominance` 全系统只有一个含义：市值占比。
+
+### Verified
+- 8 币 headline 与卡片涨跌 1:1 一致（8/8）；四端点占比口径统一（overview/etf-flows/market-global 均 54.6%，oi 份额独立 44.5%）；与 OKX 合约价、CoinGecko 54.56% 交叉验证贴合；单测全绿；104 个 GET 端点 0 异常；外网 HTTPS 与安全门禁正常；已移除 v6.2.2 的 basis-tag 补丁 CSS。
+
 ## [6.2.2] - 2026-12-07
 
 ### Fixed（行情计算口径统一）
