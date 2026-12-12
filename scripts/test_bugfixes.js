@@ -32,7 +32,7 @@ async function testAiRetry() {
     const r = await ai.chat(
       { DEEPSEEK_KEY_A: 'sk-test-a', DEEPSEEK_KEY_B: 'sk-test-b' },
       [{ role: 'user', content: 'hello' }],
-      'deepseek-v4-flash', 'news-points'
+      'deepseek-flash', 'news-points'
     );
     ok('空响应后自动重试并返回内容', r.text === 'ok' && calls === 2, `calls=${calls} text=${r.text}`);
     ok('第一次用默认额度，第二次升到 4000', bodies[0].max_tokens === 1600 && bodies[1].max_tokens === 4000,

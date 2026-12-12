@@ -24,7 +24,7 @@ from datetime import datetime, timedelta, timezone
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB = os.path.join(BASE, "data", "w1.db")
 ENVFILE = os.path.join(BASE, ".env")
-MODEL = "deepseek-v4-flash"
+MODEL = "deepseek-flash"
 API = "https://api.deepseek.com/chat/completions"
 CST = timezone(timedelta(hours=8))
 
@@ -196,6 +196,7 @@ def call(prompt, payload):
                            "messages": [{"role": "system", "content": prompt},
                                         {"role": "user", "content": payload}],
                            "temperature": 0.5,
+                           "reasoning_effort": "low",
                            "max_tokens": budget}).encode()
         for name, key in KEYS:
             req = urllib.request.Request(API, data=body,

@@ -642,7 +642,7 @@ async function aiReviewBt(cands, ctxInfo) {
       const r = await ai.chat(env, [
         { role: 'system', content: '你是顶级交易员AI研判官。系统5维引擎已给出候选，你负责最终研判：逐单给出判决，只输出JSON数组，格式[{"symbol":"BTC","direction":"long","verdict":"agree|veto|hold","reason":"一句话中文理由"}]。agree=认可开单，veto=否决，hold=观望。只有逻辑硬伤或与市场体制明显冲突才veto；普通不确定用hold。' },
         { role: 'user', content: `市场体制:${regimeTxt}\n回测候选单（历史时点，模拟实盘 AI 审查）：\n${list}\n请最终研判，只输出JSON。` }
-      ], env.TIANJI_AI_MODEL || 'deepseek-v4-flash', 'tianji-backtest');
+      ], env.TIANJI_AI_MODEL || 'deepseek-flash', 'tianji-backtest');
       let parsed = [];
       try { parsed = JSON.parse(r.text.replace(/```json|```/g, '').trim()); } catch (e) { parsed = []; }
       if (Array.isArray(parsed) && parsed.length) {

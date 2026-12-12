@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-把 backfill/ 下的「规则还原版」交给 deepseek-v4-flash 重写成原始风格的报告。
+把 backfill/ 下的「规则还原版」交给 deepseek-flash 重写成原始风格的报告。
 输入数据仍严格来自当日数据摘要（规则版里已带完整数字），不引入任何外部事实。
 输出：data/backfill_llm/<type>/<date>.md
 """
@@ -18,7 +18,7 @@ SRC = os.path.join(BASE, "data", "backfill")
 DST = os.path.join(BASE, "data", "backfill_llm")
 ENVFILE = os.path.join(BASE, ".env")
 
-MODEL = "deepseek-v4-flash"
+MODEL = "deepseek-flash"
 API = "https://api.deepseek.com/chat/completions"
 
 
@@ -145,7 +145,7 @@ def main():
                 continue
             t = usage.get("total_tokens") or 0
             total_tok += t
-            head = "<!-- 生成：deepseek-v4-flash / {} / {} tokens / 数据源：w1 本地库当日摘要 -->\n".format(key, t)
+            head = "<!-- 生成：deepseek-flash / {} / {} tokens / 数据源：w1 本地库当日摘要 -->\n".format(key, t)
             title = {"daily": "加密市场日报", "fed": "每日美联储动向",
                      "usopen": "美股开盘播报", "weekly": "每周美联储事件预警"}[typ]
             body = "{}\n\n# {} · {}\n\n{}\n\n---\n> 本报告由 AI 基于当日本地数据摘要生成（补齐历史欠账），数字未改动，叙述为模型撰写。\n".format(head, title, date, txt)
