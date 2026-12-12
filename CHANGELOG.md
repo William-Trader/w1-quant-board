@@ -4,6 +4,32 @@ W1 量化看板的版本演进记录。格式遵循 [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [6.3.1] - 2026-12-12
+
+### Fixed（DeepSeek-V4.1-Flash 适配）
+- **AI 正文为空 / 长文被截断**：4.1 Flash 默认思考强度 `high`，思维链会先吃掉 `max_tokens` 额度，导致短任务返回空正文（`empty_completion`）、日报返回不闭合 JSON（`[daily] 生成失败: json parse`）。`lib/ai.js` 的 `chatOnce()` 新增 `reasoning_effort` 支持并默认压到 `low`（`DEEPSEEK_EFFORT` 可覆盖，设 `off` 不带该参数）；非 reasoner 分支默认额度 1600→2400，长文任务（`daily-analysis` / `hero-brief`）预算 3000/6000→4000/8000。
+- **端点兼容回退**：`reasoning_effort` 仅 DeepSeek 4.x 识别，其他 OpenAI 兼容端点会返回 400。现遇到 400 自动去掉该参数重发一次，换端点不会直接失败。
+- **补数脚本同源修复**：`scripts/backfill_daily_analysis.py` 的 `MODEL` 改为 `deepseek-flash` 并带 `reasoning_effort=low`，避免历史补齐再次出现正文截断。
+
+### Changed（模型统一）
+- 全仓库 `deepseek-v4-flash` → `deepseek-flash`：`lib/` 8 处 + `scripts/` 5 处，与 `.env` 的 `DEEPSEEK_MODEL`、`DEEPSEEK_MODEL_REASON`、`TIANJI_AI_MODEL`、`NEWS_LLM_MODEL` 口径对齐；`.env` 新增 `DEEPSEEK_EFFORT=low`。
+
+### Verified
+- 日报 JSON 场景实测：一次成功、2.7 秒、`sentiment/label/color/summary/conclusion/btc/eth` 字段齐全且可解析（此前为 `empty_completion` 重试后才偶发成功）。
+- `npm test` 全套 0 失败；改动文件 `node --check` 全过。
+- 历史数据补齐 8 天（11-13~11-19、12-11）写入 `daily_analysis`，缺口归零、`details/btc/eth` 三列 JSON 全部可解析。
+
+## [6.3.0] - 2026-12-07
+
+### Added（卡密管理后台专业版）
+- 后端：`list()` 支持搜索（code / 批次 / 备注 / 使用者）、分页、排序，新增 `listCount()`；`stats()` 增加核销率 `used_rate` 与近 7 日生成趋势 `trend`；新增 `auditList()` 审计查询（action / actor / 关键词筛选 + 分页）与 `revokeBatch()` 批量吊销（逐条写审计）。
+- 路由：`GET /api/admin/cardkeys` 返回 `total/page` 元数据；新增 `GET /api/admin/cardkeys/audit`、`POST /api/admin/cardkeys/revoke-batch`。
+- 前端 `PANELS.cardkeys` 重写：6 张统计卡 + 近 7 日趋势条 + 批次概览表（含使用率进度条）；三分区 Tab（台账 / 生成 / 审计）；台账支持 300ms 防抖搜索、状态筛选、排序升降序、分页与批量选中吊销；审计页为全量时间线、按 action 着色、支持筛选翻页；新增 `ck-*` 系列样式复用现有设计变量。
+
+### Verified
+- 卡密回归测试 11 组全过，敏感信息扫描无命中。
+
+
 ## [6.2.3] - 2026-12-07
 
 ### Changed（口径彻底统一为单一来源）
